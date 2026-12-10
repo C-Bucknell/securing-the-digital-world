@@ -13,6 +13,9 @@ let user = null, access = null, unsub = [], tab = 'classes', screen = '';
 showDemoBanner();
 const clearSubs = () => { unsub.forEach(u => u()); unsub = []; };
 
+// Relief link with the code built in: the relief page starts straight away.
+const reliefUrl = code => new URL(link('relief.html', { code }), location.href).href;
+
 function alertBox(msg) {
   const d = document.createElement('div'); d.className = 'feedback bad'; d.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:50';
   d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
@@ -210,13 +213,13 @@ function openClass(cid, classTab = 'overview') {
         .filter((d, n) => n < 2 || (d.getDay() !== 0 && d.getDay() !== 6)).slice(0, 7);
       const dayName = d => d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
       return `<div class="card"><h2>Relief codes</h2>
-        <p class="muted small">Away? Make a code for the relief teacher. Students do the lesson <b>self-paced</b>, so the relief teacher doesn't teach or project anything. On that day only, they go to <b>${esc(origin)}relief.html</b> and type the code.
+        <p class="muted small">Away? Make a code for the relief teacher. Students do the lesson <b>self-paced</b>, so the relief teacher doesn't teach or project anything. On that day only, they click the link in the instructions (it has the code built in), or go to <b>${esc(origin)}relief.html</b> and type the code.
           They see what to tell the class and a grid of each student (alias and school login, to check against the roll) against each screen of the lesson: done, working on now, or not yet. They can switch to another self-paced lesson if needed.
           They never see answers, notes, attendance or answer keys. Tip: set <b>Answers</b> to Released if students should see right or wrong.</p>
         ${codes.length ? `<table class="prog"><tr><th>Code</th><th>Lesson</th><th>Day</th><th></th></tr>${codes.map(([code, r]) => {
           const l = LESSONS.find(x => x.id === r.lid) || {};
           return `<tr><td class="mono"><b>${esc(code)}</b></td><td>${l.n}. ${esc(l.title || r.lid)}</td><td>${esc(dayName(new Date(r.from)))}</td>
-            <td><button class="small ghost" data-relief-copy="${esc(code)}">Copy instructions</button> <button class="small ghost" data-relief-cancel="${esc(code)}">Cancel code</button></td></tr>`; }).join('')}</table>` : ''}
+            <td><a class="small" href="${esc(reliefUrl(code))}" target="_blank" rel="noopener">Open link</a> <button class="small ghost" data-relief-copy="${esc(code)}">Copy instructions</button> <button class="small ghost" data-relief-cancel="${esc(code)}">Cancel code</button></td></tr>`; }).join('')}</table>` : ''}
         <div class="row" style="gap:10px;align-items:flex-end;margin-top:8px">
           <div><label>Lesson</label><select id="rlLesson">${ready.map(l => `<option value="${l.id}">${l.n}. ${esc(l.title)}</option>`).join('')}</select></div>
           <div><label>Day</label><select id="rlDay">${days.map(d => `<option value="${d.getTime()}">${esc(dayName(d))}</option>`).join('')}</select></div>
@@ -226,8 +229,9 @@ function openClass(cid, classTab = 'overview') {
         <div id="rlMsg"></div></div>`;
     };
     const reliefText = code => {
+      const url = reliefUrl(code);
       const r = (cls.relief || {})[code]; const l = LESSONS.find(x => x.id === r.lid) || {};
-      return `Relief lesson for ${cls.name}: ${l.n}. ${l.title}\n\nStudents work through this lesson on their own devices, at their own pace. You don't need to teach it or project anything.\n\n1. On any computer, go to ${origin}relief.html\n2. Type the relief code: ${code}\n3. Read out "What to tell the class".\n4. Keep an eye on the grid: it shows how far each student has got and who hasn't started.\n\nThe code works on ${new Date(r.from).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} only.`;
+      return `Relief lesson for ${cls.name}: ${l.n}. ${l.title}\n\nStudents work through this lesson on their own devices, at their own pace. You don't need to teach it or project anything.\n\n1. On any computer, open this link: ${url}\n2. Read out "What to tell the class".\n3. Keep an eye on the grid: it shows how far each student has got and who hasn't started.\n\nIf the link doesn't open, go to ${origin}relief.html and type the relief code: ${code}\n\nPlease don't forward the link: it shows student logins. It works on ${new Date(r.from).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} only.`;
     };
     // Answers menu: Hidden (none shown), Released (all shown) or "Some shown" (revealed one by one while leading).
     const answersMenu = lid => {

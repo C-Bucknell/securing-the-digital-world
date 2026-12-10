@@ -20,7 +20,7 @@ const site = () => location.href.replace(/relief\.html.*$/, '');
 const when = t => new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
 
 function showCode(msg = '') {
-  const pre = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
+  const pre = '';
   app.innerHTML = `<div class="card" style="max-width:560px;margin:30px auto">
     <h2>Relief lesson</h2>
     <p>Type the relief code from the class teacher. It works on one day only.</p>
@@ -139,7 +139,10 @@ function grid() {
 }
 
 (async () => {
-  const saved = sessionStorage.getItem('sdw-relief-code');
+  // A link with ?code= starts straight away. The code is then taken out of the address bar.
+  const fromLink = (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (fromLink) { const u = new URL(location.href); u.searchParams.delete('code'); history.replaceState(null, '', u.pathname + u.search.replace(/demo=(&|$)/, 'demo$1')); }
+  const saved = fromLink || sessionStorage.getItem('sdw-relief-code');
   showCode();
-  if (saved) start(saved);
+  if (saved) { app.querySelector('#code').value = saved; start(saved); }
 })();
