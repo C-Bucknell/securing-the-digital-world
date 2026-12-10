@@ -45,7 +45,7 @@ const current = () => (live() ? Math.min(live().screen || 0, lesson.screens.leng
 
 function heartbeat() {
   if (!lesson || !me) return;
-  backend.set(`presence/${cid}/${user.uid}`, { lessonId: lid, screen: current(), mode: live() ? 'live' : 'self', at: backend.now() }).catch(() => {});
+  backend.set(`presence/${cid}/${user.uid}`, { lessonId: lid, screen: current(), mode: live() ? 'live' : 'self', at: backend.now(), done: !!(prog && prog.done) }).catch(() => {});
 }
 
 async function markSeen(i) {
@@ -55,7 +55,9 @@ async function markSeen(i) {
   const exit = lesson.screens.find(x => x.type === 'exit');
   const finished = exit ? resp[exit.id]?.locked : Object.keys(seen).length >= lesson.screens.length;
   if (finished && !prog.done) upd.done = backend.now();
+  const justDone = upd.done && !prog.done;
   prog = { ...prog, ...upd, seen };
+  if (justDone) heartbeat();
   await backend.update(`progress/${cid}/${user.uid}/${lid}`, upd).catch(() => {});
 }
 

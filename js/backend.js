@@ -111,6 +111,10 @@ class LocalBackend {
     this.setUser({ uid: this.uidFor(email), email, displayName: username, provider: 'password' });
     return this.user;
   }
+  async signInRelief() {
+    this.setUser({ uid: 'relief' + Math.random().toString(36).slice(2, 10), email: '', displayName: 'Relief teacher', provider: 'anonymous' });
+    return this.user;
+  }
   async signOut() { this.setUser(null); }
 }
 
@@ -159,6 +163,8 @@ class FirebaseBackend {
       throw codeLoginError(e) || new Error('Username, class code or password is not right. New here? Use Create a login.');
     }
   }
+  // Relief teachers sign in anonymously: they have no account, only a one-day relief code.
+  async signInRelief() { const r = await this.a.signInAnonymously(this.auth); return this.wrap(r.user); }
   async signOut() { await this.a.signOut(this.auth); }
   r(path) { return this.d.ref(this.db, path); }
   async get(path) { const s = await this.d.get(this.r(path)); return s.exists() ? s.val() : null; }

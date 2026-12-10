@@ -1,0 +1,314 @@
+{
+  "rules": {
+    "config": {
+      ".read": true,
+      ".write": false
+    },
+    "roles": {
+      "owners": {
+        ".read": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists())) && $uid !== 'RZNJbGMHzNYT6bGfl8LxgJbXnby2'"
+        }
+      },
+      "admins": {
+        ".read": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists())) || ((auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())) && !data.exists() && newData.exists())"
+        }
+      }
+    },
+    "teachers": {
+      ".read": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())) || (auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.child('status').val() === 'pending' && (!data.exists() || data.child('status').val() === 'pending'))",
+        ".validate": "newData.hasChildren(['status', 'name']) && newData.child('status').val().matches(/^(pending|active|rejected|deactivated)$/) && newData.child('name').val().length <= 80"
+      }
+    },
+    "teacherGames": {
+      "$uid": {
+        ".read": "(auth != null && auth.uid === $uid) || (auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists()))",
+        ".write": "(auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous') || (auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists()))"
+      }
+    },
+    "games": {
+      ".read": "(auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists()))",
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((data.exists() && ((root.child('games/' + $code + '/ownerUid').val() === auth.uid && ((auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())) || root.child('teachers/' + auth.uid + '/status').val() === 'active')) || (auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists())))) || (!data.exists() && newData.child('ownerUid').val() === auth.uid && ((auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())) || root.child('teachers/' + auth.uid + '/status').val() === 'active')))",
+        ".validate": "!data.exists() || newData.child('ownerUid').val() === data.child('ownerUid').val()",
+        "colours": {
+          "$colour": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && !data.exists() && newData.val() === auth.uid && root.child('games/' + $code + '/status').val() === 'open' && root.child('games/' + $code + '/phase').val() === 'lobby'"
+          }
+        },
+        "teams": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.exists() && (data.exists() || (auth.token.firebase.sign_in_provider === 'anonymous' && root.child('games/' + $code + '/status').val() === 'open' && root.child('games/' + $code + '/phase').val() === 'lobby' && root.child('games/' + $code + '/colours/' + newData.child('colour').val()).val() === auth.uid))",
+            ".validate": "auth.uid !== $uid || root.child('games/' + $code + '/ownerUid').val() === auth.uid || (!data.exists() && newData.child('score').val() === 0 && !newData.child('stolen').exists() && !newData.child('lost').exists()) || (data.exists() && newData.child('score').val() === data.child('score').val() && newData.child('stolen').val() === data.child('stolen').val() && newData.child('lost').val() === data.child('lost').val() && newData.child('colour').val() === data.child('colour').val() && (newData.child('shift').val() === data.child('shift').val() || root.child('games/' + $code + '/phase').val() === 'lobby'))"
+          }
+        },
+        "submissions": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('games/' + $code + '/phase').val() === 'submitting' && root.child('games/' + $code + '/entryClosed').val() !== true && root.child('games/' + $code + '/teams/' + $uid).exists()"
+          }
+        },
+        "crackAttempts": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('games/' + $code + '/currentReveal').exists() && root.child('games/' + $code + '/currentReveal/team').val() !== $uid && root.child('games/' + $code + '/currentReveal/timerEnded').val() !== true && root.child('games/' + $code + '/teams/' + $uid).exists()"
+          }
+        },
+        "currentReveal": {
+          "choice": {
+            ".write": "auth != null && data.child('by').val() === auth.uid && !data.child('action').exists() && newData.child('by').val() === auth.uid && newData.child('deadline').val() === data.child('deadline').val() && newData.child('action').val().matches(/^(block|change)$/)"
+          }
+        }
+      }
+    },
+    "schools": {
+      ".read": "auth != null",
+      "$sid": {
+        ".write": "auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())",
+        ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 100)"
+      }
+    },
+    "classes": {
+      ".read": "auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())",
+      "$cid": {
+        ".read": "auth != null && (data.child('teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()) || root.child('members/' + $cid + '/' + auth.uid).exists())",
+        ".write": "auth != null && ((!data.exists() && newData.child('teacherUid').val() === auth.uid && ((auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()) || (root.child('teachers/' + auth.uid + '/status').val() === 'active' && newData.child('schoolId').val() === root.child('teachers/' + auth.uid + '/schoolId').val()))) || (data.exists() && (data.child('teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'schoolId', 'teacherUid', 'joinCode']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && root.child('schools/' + newData.child('schoolId').val()).exists() && (!data.exists() || (newData.child('teacherUid').val() === data.child('teacherUid').val() && newData.child('schoolId').val() === data.child('schoolId').val()) || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())))"
+      }
+    },
+    "joinCodes": {
+      "$code": {
+        ".read": true,
+        ".write": "auth != null && ((!data.exists() && root.child('classes/' + newData.child('classId').val() + '/teacherUid').val() === auth.uid) || (data.exists() && (root.child('classes/' + data.child('classId').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('classId').isString())"
+      }
+    },
+    "members": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.exists() && ((!data.exists() && root.child('classes/' + $cid + '/open').val() === true && newData.child('joinCode').val() === root.child('classes/' + $cid + '/joinCode').val()) || data.exists())) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['email', 'alias', 'joinCode', 'joinedAt']) && newData.child('alias').isString() && newData.child('alias').val().length >= 2 && newData.child('alias').val().length <= 24 && (auth.uid !== $uid || (newData.child('email').val() === auth.token.email.toLowerCase() && (!data.exists() || newData.child('joinedAt').val() === data.child('joinedAt').val()))))"
+        }
+      }
+    },
+    "studentClasses": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$cid": {
+          ".write": "auth != null && ((auth.uid === $uid && root.child('members/' + $cid + '/' + $uid).exists()) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))"
+        }
+      }
+    },
+    "teacherClasses": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$cid": {
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid)) || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))"
+        }
+      }
+    },
+    "lessonKeys": {
+      "$lid": {
+        ".read": "auth != null && ((auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()) || root.child('teachers/' + auth.uid + '/status').val() === 'active')",
+        ".write": "auth != null && (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists())"
+      }
+    },
+    "responses": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$lid": {
+          ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$sid": {
+              ".write": "auth != null && ((auth.uid === $uid && root.child('members/' + $cid + '/' + auth.uid).exists() && (root.child('classes/' + $cid + '/lessons/' + $lid).exists() && root.child('classes/' + $cid + '/lessons/' + $lid).val() !== 'locked') && $lid.matches(/^P[0-9][0-9]$/) && newData.exists() && data.child('locked').val() !== true) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['v', 'locked', 'at']) && newData.child('v').isString() && newData.child('v').val().length <= 2000 && newData.child('locked').isBoolean() && newData.child('at').isNumber())",
+              "v": {},
+              "locked": {},
+              "at": {},
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          }
+        }
+      }
+    },
+    "presence": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (root.child('members/' + $cid + '/' + auth.uid).exists() || !newData.exists())",
+          ".validate": "!newData.exists() || (newData.hasChildren(['lessonId', 'screen', 'at']) && newData.child('lessonId').isString() && newData.child('lessonId').val().length <= 4 && newData.child('screen').isNumber() && newData.child('at').isNumber())",
+          "lessonId": {},
+          "screen": {},
+          "at": {},
+          "mode": {
+            ".validate": "newData.val() === 'live' || newData.val() === 'self'"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "progress": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$lid": {
+            ".write": "auth != null && ((auth.uid === $uid && root.child('members/' + $cid + '/' + auth.uid).exists() && $lid.matches(/^P[0-9][0-9]$/)) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+            "screen": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100"
+            },
+            "mode": {
+              ".validate": "newData.val() === 'live' || newData.val() === 'self'"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "done": {
+              ".validate": "newData.isNumber()"
+            },
+            "seen": {
+              "$sid": {
+                ".validate": "newData.isBoolean() && $sid.length <= 30"
+              }
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        }
+      }
+    },
+    "ppGames": {
+      "$code": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ((!data.exists() && (root.child('teachers/' + auth.uid + '/status').val() === 'active' || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))) || (data.exists() && data.child('teacher').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.child('teacher').val() === auth.uid && $code.matches(/^[A-Z]{4}$/))"
+      }
+    },
+    "ppGroups": {
+      "$code": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        "$uid": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('ppGames').child($code).exists() && (auth.uid === $uid || root.child('ppGames').child($code).child('teacher').val() === auth.uid)",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          }
+        }
+      }
+    },
+    "ppTraffic": {
+      "$code": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ((!data.exists() && newData.child('fromUid').val() === auth.uid && root.child('ppGroups').child($code).child(auth.uid).exists()) || root.child('ppGames').child($code).child('teacher').val() === auth.uid)",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          }
+        }
+      }
+    },
+    "notes": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$lid": {
+            ".write": "auth != null && ((auth.uid === $uid && root.child('members/' + $cid + '/' + auth.uid).exists() && $lid.matches(/^P[0-9][0-9]$/)) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+            ".validate": "!newData.exists() || newData.child('at').isNumber()",
+            "at": {},
+            "b": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().length <= 60 && $k.length <= 40"
+              }
+            },
+            "f": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().length <= 3000 && $k.matches(/^N[0-9]{1,2}$/)"
+              }
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        }
+      }
+    },
+    "attendance": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$sess": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['lessonId', 'startedAt']) && newData.child('lessonId').val().matches(/^P[0-9][0-9]$/) && newData.child('startedAt').isNumber())",
+          "lessonId": {},
+          "startedAt": {},
+          "by": {
+            ".validate": "newData.isString()"
+          },
+          "endedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "marks": {
+            "$uid": {
+              ".validate": "newData.hasChildren(['s', 'at']) && newData.child('s').val().matches(/^(present|late|absent)$/) && newData.child('at').isNumber()",
+              "s": {},
+              "at": {},
+              "auto": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "polGames": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && (root.child('teachers/' + auth.uid + '/status').val() === 'active' || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))) || (data.exists() && data.child('teacher').val() === auth.uid))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z]{4}$/) && newData.child('teacher').val() === auth.uid && newData.child('count').isNumber() && newData.child('count').val() >= 5 && newData.child('count').val() <= 100)"
+      }
+    },
+    "polPlayers": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && root.child('polGames').child($code).exists() && ((auth.uid === $uid && root.child('polGames').child($code).child('status').val() !== 'closed') || root.child('polGames').child($code).child('teacher').val() === auth.uid)",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "answers": {
+            "$i": {
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 140"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

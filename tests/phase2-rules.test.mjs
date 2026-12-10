@@ -274,3 +274,48 @@ test('students play as themselves only, and not after the game is closed', async
   await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'polGames/WXYZ'), { status: 'closed' }));
   await assertFails(set(ref(stu(2), 'polPlayers/WXYZ/s2'), p));
 });
+
+// ---------------------------------------------------------------- relief codes
+const DAY = 86400000;
+const relief = (o = {}) => ({ cid: 'c1', lid: 'P05', from: Date.now() - 1000, expires: Date.now() + DAY - 2000, by: 'tA', className: '8A', ...o });
+const rel = () => db('relief1', { firebase: { sign_in_provider: 'anonymous' } });
+const startRelief = async (code = 'ABCDEFGH', o = {}) => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'reliefCodes/' + code), relief(o)));
+  await assertSucceeds(set(ref(rel(), 'reliefSessions/relief1'), { code, cid: 'c1', at: 1 }));
+};
+test('the class teacher creates and cancels relief codes; others cannot', async () => {
+  await assertSucceeds(set(ref(tA(), 'reliefCodes/ABCDEFGH'), relief()));
+  await assertFails(set(ref(tB(), 'reliefCodes/ABCDEFGJ'), relief({ by: 'tB' })));         // not their class
+  await assertFails(set(ref(stu(2), 'reliefCodes/ABCDEFGK'), relief({ by: 's2' })));
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGL'), relief({ expires: Date.now() + 3 * DAY }))); // more than one day
+  await assertFails(set(ref(tA(), 'reliefCodes/abc'), relief()));                         // bad code
+  await assertFails(update(ref(tB(), 'reliefCodes/ABCDEFGH'), { lid: 'P06' }));
+  await assertSucceeds(remove(ref(tA(), 'reliefCodes/ABCDEFGH')));
+});
+test('a relief teacher with a valid code sees where students are (no names), and nothing else', async () => {
+  await startRelief();
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'presence/c1/s2'), { lessonId: 'P05', screen: 4, mode: 'self', at: 1, done: false }));
+  await assertSucceeds(get(ref(rel(), 'presence/c1')));
+  await assertFails(get(ref(rel(), 'presence/c2')));
+  await assertFails(set(ref(rel(), 'classes/c1/live'), { lessonId: 'P05', screen: 0, startedAt: 1, by: 'relief1' })); // can't drive screens
+  await assertSucceeds(get(ref(rel(), 'progress/c1')));                                   // screens seen, no answers
+  await assertFails(get(ref(rel(), 'progress/c2')));
+  for (const p of ['classes/c1', 'classes/c1/name', 'classes/c1/live', 'members/c1', 'members/c1/s2', 'responses/c1/P05', 'attendance/c1', 'notes/c1', 'lessonKeys/P05'])
+    await assertFails(get(ref(rel(), p)));
+  await assertFails(set(ref(rel(), 'classes/c1/reveals/P05/qc-wpan'), 1));
+  await assertSucceeds(set(ref(stu(2), 'presence/c1/s2'), { lessonId: 'P05', screen: 5, mode: 'self', at: 2, done: true }));
+});
+test('relief codes can carry a note for the relief teacher', async () => {
+  await assertSucceeds(set(ref(tA(), 'reliefCodes/ABCDEFGH'), relief({ note: 'Seating plan is on the desk.', students: 24, roster: { s2: { a: 'Agent2', e: 's2@a.edu.au' }, s3: { a: 'Agent3', e: 'S3K7Q2' } }, lessons: { P05: 'open', P11: 'led' } })));
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGK'), relief({ roster: { s2: { a: 'Agent2', e: 's2@a.edu.au', phone: '0400' } } })));  // alias and login only
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGJ'), relief({ note: 'x'.repeat(700) })));
+});
+test('relief codes stop working outside their day', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'reliefCodes/ABCDEFGH'), relief({ from: Date.now() + DAY, expires: Date.now() + 2 * DAY })));
+  await assertFails(set(ref(rel(), 'reliefSessions/relief1'), { code: 'ABCDEFGH', cid: 'c1', at: 1 })); // not yet
+  await startRelief('ABCDEFGJ');
+  await assertSucceeds(get(ref(rel(), 'presence/c1')));
+  await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'reliefCodes/ABCDEFGJ'), { expires: Date.now() - 1 }));
+  await assertFails(get(ref(rel(), 'presence/c1')));                                       // expired
+  await assertFails(get(ref(rel(), 'progress/c1')));
+});

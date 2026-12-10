@@ -127,7 +127,7 @@ It must support many classes and many schools at the same time. Each school is s
   - students' screens follow it and unlock at "your turn" screens
   - the live dashboard shows who is connected, which screen each student is on, and quick-check results
 - **Self-paced mode:** the same lesson, driven by the student. It's always available on an open lesson, for catch-up, teacher absence, or when the teacher doesn't lead it.
-- **Relief code:** a one-day code that lets a relief teacher lead a lesson without seeing student data.
+- **Relief code (done):** a one-day code for a relief teacher, made on the class page (with an optional note). Relief lessons are **self-paced**: the relief teacher doesn't teach or project. `relief.html` (anonymous sign-in) shows what to tell the class, a lesson picker (self-paced lessons only) and a grid of students (alias and school login, carried in the code) × screens: done / working now / not yet, from `progress/{cid}` and `presence/{cid}`. Paths `reliefCodes/{code}`, `reliefSessions/{uid}`. Relief reads only that class's progress and presence, on that day. No answers, notes, keys or attendance.
 - **Activity types:**
   - reveal cards
   - quick check (results live on the board)

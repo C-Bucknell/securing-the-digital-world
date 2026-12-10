@@ -201,6 +201,34 @@ function openClass(cid, classTab = 'overview') {
     const live = cls.live && cls.live.lessonId ? cls.live : null;
     const rows = Object.entries(members).sort((a, b) => a[1].alias.localeCompare(b[1].alias));
     const origin = location.href.replace(/teacher\.html.*$/, '');
+    // Relief codes: a one-day code that lets a relief teacher lead one lesson, without seeing any student data.
+    const reliefCard = () => {
+      const now = backend.now();
+      const codes = Object.entries(cls.relief || {}).filter(([, r]) => r.expires > now).sort((a, b) => a[1].from - b[1].from);
+      const ready = LESSONS.filter(l => l.ready);
+      const days = [0, 1, 2, 3, 4, 5, 6, 7].map(n => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; })
+        .filter((d, n) => n < 2 || (d.getDay() !== 0 && d.getDay() !== 6)).slice(0, 7);
+      const dayName = d => d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
+      return `<div class="card"><h2>Relief codes</h2>
+        <p class="muted small">Away? Make a code for the relief teacher. Students do the lesson <b>self-paced</b>, so the relief teacher doesn't teach or project anything. On that day only, they go to <b>${esc(origin)}relief.html</b> and type the code.
+          They see what to tell the class and a grid of each student (alias and school login, to check against the roll) against each screen of the lesson: done, working on now, or not yet. They can switch to another self-paced lesson if needed.
+          They never see answers, notes, attendance or answer keys. Tip: set <b>Answers</b> to Released if students should see right or wrong.</p>
+        ${codes.length ? `<table class="prog"><tr><th>Code</th><th>Lesson</th><th>Day</th><th></th></tr>${codes.map(([code, r]) => {
+          const l = LESSONS.find(x => x.id === r.lid) || {};
+          return `<tr><td class="mono"><b>${esc(code)}</b></td><td>${l.n}. ${esc(l.title || r.lid)}</td><td>${esc(dayName(new Date(r.from)))}</td>
+            <td><button class="small ghost" data-relief-copy="${esc(code)}">Copy instructions</button> <button class="small ghost" data-relief-cancel="${esc(code)}">Cancel code</button></td></tr>`; }).join('')}</table>` : ''}
+        <div class="row" style="gap:10px;align-items:flex-end;margin-top:8px">
+          <div><label>Lesson</label><select id="rlLesson">${ready.map(l => `<option value="${l.id}">${l.n}. ${esc(l.title)}</option>`).join('')}</select></div>
+          <div><label>Day</label><select id="rlDay">${days.map(d => `<option value="${d.getTime()}">${esc(dayName(d))}</option>`).join('')}</select></div>
+          <div><button id="rlMake">Make relief code</button></div></div>
+        <label>Note for the relief teacher <span class="muted">(optional – e.g. seating, who to watch, early finishers)</span></label>
+        <textarea id="rlNote" rows="2" maxlength="600" placeholder="Don't include student names or personal details."></textarea>
+        <div id="rlMsg"></div></div>`;
+    };
+    const reliefText = code => {
+      const r = (cls.relief || {})[code]; const l = LESSONS.find(x => x.id === r.lid) || {};
+      return `Relief lesson for ${cls.name}: ${l.n}. ${l.title}\n\nStudents work through this lesson on their own devices, at their own pace. You don't need to teach it or project anything.\n\n1. On any computer, go to ${origin}relief.html\n2. Type the relief code: ${code}\n3. Read out "What to tell the class".\n4. Keep an eye on the grid: it shows how far each student has got and who hasn't started.\n\nThe code works on ${new Date(r.from).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} only.`;
+    };
     // Answers menu: Hidden (none shown), Released (all shown) or "Some shown" (revealed one by one while leading).
     const answersMenu = lid => {
       const n = Object.keys((cls.reveals || {})[lid] || {}).length;
@@ -239,6 +267,7 @@ function openClass(cid, classTab = 'overview') {
               ${l.noNotes ? '' : `· <a class="small" href="${link('notes.html', { l: l.id, c: cid })}" title="Blank notes framework to copy into OneNote or download">Notes</a>`}` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
+    ${reliefCard()}
     <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
       <button class="small ghost" id="csv">⬇ Class list CSV</button></div>
       ${rows.length ? `<table class="prog"><tr><th>Alias</th><th>Login</th><th>Sign-in</th><th>Joined</th><th></th></tr>
@@ -262,6 +291,33 @@ function openClass(cid, classTab = 'overview') {
       const upd = { ['lessons/' + s.dataset.lesson]: s.value };
       if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;
       backend.update('classes/' + cid, upd);
+    });
+    $('#rlMake').onclick = async () => {
+      const lid = $('#rlLesson').value, from = +$('#rlDay').value, expires = from + 86400000 - 1000;
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code, tries = 0;
+      do { code = Array.from(crypto.getRandomValues(new Uint32Array(8)), n => A[n % A.length]).join(''); tries++; }
+      while ((await backend.get('reliefCodes/' + code).catch(() => null)) && tries < 5);
+      try {
+        const note = $('#rlNote').value.trim().slice(0, 600);
+        await backend.set('reliefCodes/' + code, { cid, lid, from, expires, by: user.uid, className: cls.name, students: Object.keys(members).length, ...(note ? { note } : {}),
+          // alias and school login (so the relief teacher can check against the school roll), and which lessons students can open on their own
+          roster: Object.fromEntries(Object.entries(members).map(([u, m]) => [u, { a: String(m.alias || 'Student').slice(0, 30), e: String(friendlyLogin(m.email || '') || '').slice(0, 120) }])),
+          lessons: Object.fromEntries(LESSONS.filter(l => l.ready).map(l => [l.id, l.id === lid ? 'open' : lessonState((cls.lessons || {})[l.id])])) });
+        const upd = { [`relief/${code}`]: { lid, from, expires } };
+        // Relief lessons are self-paced, so students must be able to open the lesson without a teacher leading it.
+        if (lessonState((cls.lessons || {})[lid]) !== 'open') upd['lessons/' + lid] = 'open';
+        await backend.update('classes/' + cid, upd);
+      } catch (e) { console.error(e); $('#rlMsg').innerHTML = '<div class="feedback bad">The code couldn\'t be made. Check your connection and try again.</div>'; }
+    };
+    app.querySelectorAll('[data-relief-cancel]').forEach(b => b.onclick = async () => {
+      const code = b.dataset.reliefCancel;
+      await backend.remove('reliefCodes/' + code).catch(() => {});
+      await backend.remove(`classes/${cid}/relief/${code}`);
+    });
+    app.querySelectorAll('[data-relief-copy]').forEach(b => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(reliefText(b.dataset.reliefCopy)); b.textContent = 'Copied ✔'; }
+      catch { $('#rlMsg').innerHTML = `<pre class="small" style="white-space:pre-wrap">${esc(reliefText(b.dataset.reliefCopy))}</pre>`; }
     });
     app.querySelectorAll('[data-answers]').forEach(s => s.onchange = async () => {
       const lid = s.dataset.answers;
