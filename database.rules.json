@@ -316,25 +316,14 @@
       "$code": {
         ".read": "auth != null",
         ".write": "auth != null && ((!data.exists() && root.child('classes/' + newData.child('cid').val() + '/teacherUid').val() === auth.uid) || (data.exists() && (root.child('classes/' + data.child('cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))))",
-        ".validate": "!newData.exists() || ($code.matches(/^[A-HJ-NP-Z2-9]{8}$/) && newData.hasChildren(['cid', 'lid', 'from', 'expires', 'by', 'className']) && newData.child('lid').val().matches(/^P[0-9][0-9]$/) && newData.child('from').isNumber() && newData.child('expires').isNumber() && newData.child('expires').val() > newData.child('from').val() && newData.child('expires').val() - newData.child('from').val() <= 86400000 && newData.child('expires').val() <= now + 864000000 && newData.child('by').val() === auth.uid && newData.child('className').isString() && newData.child('className').val().length <= 40 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 600)) && (!newData.child('students').exists() || newData.child('students').isNumber()))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-HJ-NP-Z2-9]{8}$/) && newData.hasChildren(['cid', 'lid', 'from', 'expires', 'by', 'className']) && newData.child('lid').val().matches(/^P[0-9][0-9]$/) && newData.child('from').isNumber() && newData.child('expires').isNumber() && newData.child('expires').val() > newData.child('from').val() && newData.child('expires').val() - newData.child('from').val() <= 86400000 && newData.child('expires').val() <= now + 864000000 && newData.child('by').val() === auth.uid && newData.child('className').isString() && newData.child('className').val().length <= 40 && (!newData.child('students').exists() || newData.child('students').isNumber()))",
         "cid": {},
         "lid": {},
         "from": {},
         "expires": {},
         "by": {},
         "className": {},
-        "note": {},
         "students": {},
-        "roster": {
-          "$uid": {
-            ".validate": "newData.hasChildren(['a', 'e']) && newData.child('a').isString() && newData.child('a').val().length <= 30 && newData.child('e').isString() && newData.child('e').val().length <= 120",
-            "a": {},
-            "e": {},
-            "$other": {
-              ".validate": "false"
-            }
-          }
-        },
         "lessons": {
           "$lid": {
             ".validate": "$lid.matches(/^P[0-9][0-9]$/) && newData.isString() && newData.val().length <= 8"
@@ -359,6 +348,45 @@
         "at": {},
         "$other": {
           ".validate": "false"
+        }
+      }
+    },
+    "reliefData": {
+      "$code": {
+        ".read": "auth != null && ((root.child('reliefSessions/' + auth.uid + '/code').val() === $code && root.child('reliefCodes/' + $code + '/from').val() <= now && root.child('reliefCodes/' + $code + '/expires').val() > now) || root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && (root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".validate": "!newData.exists() || newData.hasChildren(['roster'])",
+        "roster": {
+          "$uid": {
+            ".validate": "newData.hasChildren(['a', 'e']) && newData.child('a').isString() && newData.child('a').val().length <= 30 && newData.child('e').isString() && newData.child('e').val().length <= 120",
+            "a": {},
+            "e": {},
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 600"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
+    "reliefUses": {
+      "$code": {
+        ".read": "auth != null && (root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && (root.child('reliefSessions/' + auth.uid + '/code').val() === $code && root.child('reliefCodes/' + $code + '/from').val() <= now && root.child('reliefCodes/' + $code + '/expires').val() > now)",
+          ".validate": "newData.hasChildren(['first', 'last', 'dev']) && newData.child('first').isNumber() && newData.child('last').isNumber() && newData.child('dev').isString() && newData.child('dev').val().length <= 80 && (!data.exists() || newData.child('first').val() === data.child('first').val())",
+          "first": {},
+          "last": {},
+          "dev": {},
+          "$other": {
+            ".validate": "false"
+          }
         }
       }
     }

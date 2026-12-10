@@ -14,7 +14,7 @@ import { TYPE_NAMES, takesResponse } from './activities.js';
 const app = document.getElementById('app');
 const $ = s => app.querySelector(s);
 const ONLINE_MS = 60000;
-let user, rc, lid, lesson, progress = {}, presence = {}, tick = null;
+let user, rc, code, lid, lesson, progress = {}, presence = {}, tick = null, beat = null, offs = [];
 const dayName = t => new Date(t).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
 const site = () => location.href.replace(/relief\.html.*$/, '');
 const when = t => new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
@@ -45,15 +45,20 @@ async function start(c) {
     rc = await backend.get('reliefCodes/' + c);
     const now = backend.now();
     if (!rc) return showCode("That code isn't right, or the class teacher has cancelled it.");
-    if (now < rc.from) return showCode(`That code starts on ${dayName(rc.from)}.`);
-    if (now >= rc.expires) return showCode('That code has expired.');
+    if (now < rc.from) return showCode(`That code starts at ${when(rc.from)} on ${dayName(rc.from)}.`);
+    if (now >= rc.expires) return showCode(`That code has ended. It worked until ${when(rc.expires + 1000)} on ${dayName(rc.expires)}.`);
     await backend.set('reliefSessions/' + user.uid, { code: c, cid: rc.cid, at: now });
+    // Roster and note are only readable during the code's time window (codes made before Dec 2026 kept them in the code).
+    const data = (await backend.get('reliefData/' + c).catch(() => null)) || {};
+    rc.roster = data.roster || rc.roster || {}; rc.note = data.note || rc.note || '';
+    code = c; await logUse();
   } catch (e) { console.error(e); return showCode("Couldn't start the relief lesson. Check the code and the internet connection."); }
   sessionStorage.setItem('sdw-relief-code', c);
   await pickLesson(sessionStorage.getItem('sdw-relief-lesson') || rc.lid);
-  backend.on(`progress/${rc.cid}`, p => { progress = p || {}; grid(); });
-  backend.on(`presence/${rc.cid}`, p => { presence = p || {}; grid(); });
-  tick = setInterval(grid, 20000);
+  offs = [backend.on(`progress/${rc.cid}`, p => { progress = p || {}; grid(); }),
+    backend.on(`presence/${rc.cid}`, p => { presence = p || {}; grid(); })];
+  tick = setInterval(() => { if (backend.now() >= rc.expires) return ended(); grid(); }, 20000);
+  beat = setInterval(() => backend.update(`reliefUses/${code}/${user.uid}`, { last: backend.now() }).catch(() => {}), 60000);
 }
 
 // Lessons the class can do on its own today: the one the class teacher chose, plus any other self-paced lesson.
@@ -99,12 +104,31 @@ function layout() {
   $('#lesson').onchange = e => pickLesson(e.target.value);
   $('.relief-tell').ontoggle = () => sessionStorage.setItem('sdw-relief-told', '1');
   $('#finish').onclick = async () => {
-    clearInterval(tick);
+    clearInterval(tick); clearInterval(beat);
     await backend.remove('reliefSessions/' + user.uid).catch(() => {});
     ['sdw-relief-code', 'sdw-relief-lesson', 'sdw-relief-told'].forEach(k => sessionStorage.removeItem(k));
     await backend.signOut().catch(() => {});
     app.innerHTML = '<div class="card center" style="max-width:560px;margin:30px auto"><h2>All done</h2><p>Thanks for looking after the class! You can close this page.</p></div>';
   };
+}
+
+// The class teacher sees when the code was used and on what kind of device (from the browser: no IP address or location).
+function device() {
+  const ua = navigator.userAgent;
+  const b = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
+  const os = /iPad|iPhone/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'unknown';
+  return `${b} on ${os}`;
+}
+async function logUse() {
+  const p = `reliefUses/${code}/${user.uid}`, now = backend.now();
+  try { await backend.update(p, { last: now }); } catch { /* first time on this device */ }
+  await backend.set(p, { first: now, last: now, dev: device() }).catch(() => {}); // refused (keeps the first time) if this device has used it before
+}
+function ended() {
+  clearInterval(tick); clearInterval(beat); offs.forEach(f => typeof f === 'function' && f());
+  backend.remove('reliefSessions/' + user.uid).catch(() => {});
+  ['sdw-relief-code', 'sdw-relief-lesson', 'sdw-relief-told'].forEach(k => sessionStorage.removeItem(k));
+  app.innerHTML = `<div class="card center" style="max-width:560px;margin:30px auto"><h2>The relief lesson has finished</h2><p>This relief code stopped working at ${when(rc.expires + 1000)}. Thanks for looking after the class! You can close this page.</p></div>`;
 }
 
 function grid() {

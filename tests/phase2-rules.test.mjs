@@ -305,10 +305,47 @@ test('a relief teacher with a valid code sees where students are (no names), and
   await assertFails(set(ref(rel(), 'classes/c1/reveals/P05/qc-wpan'), 1));
   await assertSucceeds(set(ref(stu(2), 'presence/c1/s2'), { lessonId: 'P05', screen: 5, mode: 'self', at: 2, done: true }));
 });
-test('relief codes can carry a note for the relief teacher', async () => {
-  await assertSucceeds(set(ref(tA(), 'reliefCodes/ABCDEFGH'), relief({ note: 'Seating plan is on the desk.', students: 24, roster: { s2: { a: 'Agent2', e: 's2@a.edu.au' }, s3: { a: 'Agent3', e: 'S3K7Q2' } }, lessons: { P05: 'open', P11: 'led' } })));
-  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGK'), relief({ roster: { s2: { a: 'Agent2', e: 's2@a.edu.au', phone: '0400' } } })));  // alias and login only
-  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGJ'), relief({ note: 'x'.repeat(700) })));
+test('relief roster and note live apart from the code, and only the class teacher writes them', async () => {
+  await assertSucceeds(set(ref(tA(), 'reliefCodes/ABCDEFGH'), relief({ students: 24, lessons: { P05: 'open', P11: 'led' } })));
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGJ'), relief({ roster: { s2: { a: 'Agent2', e: 's2@a.edu.au' } } }))); // not in the code any more
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGK'), relief({ note: 'hi' })));
+  const data = { note: 'Seating plan is on the desk.', roster: { s2: { a: 'Agent2', e: 's2@a.edu.au' }, s3: { a: 'Agent3', e: 'S3K7Q2' } } };
+  await assertSucceeds(set(ref(tA(), 'reliefData/ABCDEFGH'), data));
+  await assertFails(set(ref(tB(), 'reliefData/ABCDEFGH'), data));
+  await assertFails(set(ref(tA(), 'reliefData/ABCDEFGL'), data));                          // no such code
+  await assertFails(set(ref(tA(), 'reliefData/ABCDEFGH'), { ...data, roster: { s2: { a: 'Agent2', e: 'x', phone: '0400' } } }));
+  await assertFails(set(ref(tA(), 'reliefData/ABCDEFGH'), { ...data, note: 'x'.repeat(700) }));
+  await assertSucceeds(get(ref(tA(), 'reliefData/ABCDEFGH')));
+  await assertFails(get(ref(tB(), 'reliefData/ABCDEFGH')));
+  await assertFails(get(ref(stu(2), 'reliefData/ABCDEFGH')));
+  await assertSucceeds(update(ref(tA(), 'reliefUses'), { ABCDEFGH: null }));
+  await assertSucceeds(update(ref(tA(), 'reliefData'), { ABCDEFGH: null }));
+  await assertSucceeds(update(ref(tA(), 'reliefCodes'), { ABCDEFGH: null }));
+});
+test('the roster can only be read on the day, by the device using the code; uses are logged for the teacher', async () => {
+  const data = { roster: { s2: { a: 'Agent2', e: 's2@a.edu.au' } } };
+  // made for tomorrow: nobody but the teacher can read the roster yet
+  await env.withSecurityRulesDisabled(async c => { await set(ref(c.database(), 'reliefCodes/ABCDEFGH'), relief({ from: Date.now() + DAY, expires: Date.now() + 2 * DAY })); await set(ref(c.database(), 'reliefData/ABCDEFGH'), data); });
+  await assertSucceeds(get(ref(rel(), 'reliefCodes/ABCDEFGH')));                           // can see when it starts
+  await assertFails(get(ref(rel(), 'reliefData/ABCDEFGH')));
+  await assertFails(set(ref(rel(), 'reliefUses/ABCDEFGH/relief1'), { first: 1, last: 1, dev: 'Chrome on Windows' }));
+  // today's code
+  await startRelief('ABCDEFGJ');
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'reliefData/ABCDEFGJ'), data));
+  await assertSucceeds(get(ref(rel(), 'reliefData/ABCDEFGJ')));
+  await assertFails(get(ref(rel(), 'reliefData/ABCDEFGH')));                               // only the code it is using
+  await assertSucceeds(set(ref(rel(), 'reliefUses/ABCDEFGJ/relief1'), { first: 5, last: 5, dev: 'Chrome on Windows' }));
+  await assertSucceeds(update(ref(rel(), 'reliefUses/ABCDEFGJ/relief1'), { last: 9 }));
+  await assertFails(update(ref(rel(), 'reliefUses/ABCDEFGJ/relief1'), { first: 1 }));      // can't rewrite when it was first opened
+  await assertFails(set(ref(rel(), 'reliefUses/ABCDEFGJ/other'), { first: 5, last: 5, dev: 'x' }));
+  await assertFails(remove(ref(rel(), 'reliefUses/ABCDEFGJ/relief1')));                    // can't hide its own use
+  await assertFails(get(ref(rel(), 'reliefUses/ABCDEFGJ')));
+  await assertSucceeds(get(ref(tA(), 'reliefUses/ABCDEFGJ')));
+  await assertFails(get(ref(tB(), 'reliefUses/ABCDEFGJ')));
+  // after its time window ends
+  await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'reliefCodes/ABCDEFGJ'), { expires: Date.now() - 1 }));
+  await assertFails(get(ref(rel(), 'reliefData/ABCDEFGJ')));
+  await assertFails(update(ref(rel(), 'reliefUses/ABCDEFGJ/relief1'), { last: 99 }));
 });
 test('relief codes stop working outside their day', async () => {
   await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'reliefCodes/ABCDEFGH'), relief({ from: Date.now() + DAY, expires: Date.now() + 2 * DAY })));
