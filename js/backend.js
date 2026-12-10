@@ -22,6 +22,16 @@ const clone = v => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 export function codeLoginEmail(username, classCode) {
   return `${username.toLowerCase()}@${classCode.toLowerCase()}.${CODE_LOGIN_DOMAIN}`;
 }
+// Plain-English messages for class-code login problems that aren't a wrong username or password.
+function codeLoginError(e) {
+  const msg = {
+    'auth/operation-not-allowed': "Class-code logins aren't switched on yet. Ask your teacher.",
+    'auth/too-many-requests': 'Too many tries. Wait a few minutes, then try again.',
+    'auth/network-request-failed': "Can't reach the server. Check your internet connection and try again.",
+    'auth/user-disabled': 'This login has been switched off. Ask your teacher.',
+  }[e && e.code];
+  return msg ? new Error(msg) : null;
+}
 export function isCodeLogin(email) {
   return (email || '').endsWith('.' + CODE_LOGIN_DOMAIN);
 }
@@ -130,7 +140,7 @@ class FirebaseBackend {
     } catch (e) {
       if (e.code === 'auth/email-already-in-use') throw new Error('That username is already taken in this class. Log in instead, or choose another.');
       if (e.code === 'auth/weak-password') throw new Error('Passwords need at least 6 characters.');
-      throw e;
+      throw codeLoginError(e) || e;
     }
   }
   async signInCodeLogin(username, classCode, password) {
@@ -138,7 +148,7 @@ class FirebaseBackend {
       const r = await this.a.signInWithEmailAndPassword(this.auth, codeLoginEmail(username, classCode), password);
       return this.wrap(r.user);
     } catch (e) {
-      throw new Error('Username, class code or password is not right.');
+      throw codeLoginError(e) || new Error('Username, class code or password is not right. New here? Use Create a login.');
     }
   }
   async signOut() { await this.a.signOut(this.auth); }
