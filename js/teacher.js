@@ -176,6 +176,10 @@ function openClass(cid) {
         <div class="big-code">${esc(cls.joinCode)}</div>
         <div class="muted small" style="word-break:break-all">Students go to<br><b>${esc(origin)}</b></div>
         <label class="check" style="justify-content:center"><input type="checkbox" id="open" ${cls.open ? 'checked' : ''}> Open for new students</label>
+        <label style="margin-top:12px">Students take notes in</label>
+        <select id="notesApp"><option value="platform" ${cls.notesApp !== 'onenote' ? 'selected' : ''}>My notes on this platform</option>
+          <option value="onenote" ${cls.notesApp === 'onenote' ? 'selected' : ''}>OneNote</option></select>
+        <p class="muted small">Either way, students can copy or download their notes pages into OneNote, Word, Google Docs or a PDF.</p>
       </div>
       <div class="col card"><h2>Lessons</h2>
         <p class="muted small">Open a lesson to make it available. Any open lesson can be led by you (students' screens follow yours) or done self-paced by students who missed it or when you're away.</p>
@@ -185,7 +189,8 @@ function openClass(cid) {
         ${LESSONS.map(l => { const st = lessonState(states[l.id]); return `<tr><td>${l.n}</td><td>${l.icon} ${esc(l.title)}</td><td><select data-lesson="${l.id}">
           ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
           <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
-            ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>` : ''}</td></tr>`; }).join('')}</table>
+            ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>
+              · <a class="small" href="${link('notes.html', { l: l.id })}" target="_blank" title="Blank notes framework to copy into OneNote or download">Notes</a>` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
     <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
@@ -197,6 +202,7 @@ function openClass(cid) {
     </div>`;
     $('#back').onclick = () => { clearSubs(); showHome(); };
     $('#open').onchange = e => backend.update('classes/' + cid, { open: e.target.checked });
+    $('#notesApp').onchange = e => backend.update('classes/' + cid, { notesApp: e.target.value });
     app.querySelectorAll('[data-lesson]').forEach(s => s.onchange = () => {
       const upd = { ['lessons/' + s.dataset.lesson]: s.value };
       if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;

@@ -219,6 +219,32 @@
           }
         }
       }
+    },
+    "notes": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$lid": {
+            ".write": "auth != null && ((auth.uid === $uid && root.child('members/' + $cid + '/' + auth.uid).exists() && $lid.matches(/^P[0-9][0-9]$/)) || root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+            ".validate": "!newData.exists() || newData.child('at').isNumber()",
+            "at": {},
+            "b": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().length <= 60 && $k.length <= 40"
+              }
+            },
+            "f": {
+              "$k": {
+                ".validate": "newData.isString() && newData.val().length <= 3000 && $k.matches(/^N[0-9]{1,2}$/)"
+              }
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        }
+      }
     }
   }
 }

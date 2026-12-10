@@ -4,6 +4,7 @@ import { backend, DEMO } from './backend.js';
 import { esc, showDemoBanner, link } from './ui.js';
 import { loadLesson, lessonInfo, lessonState } from './lessons.js';
 import { renderScreen, takesResponse, TYPE_NAMES } from './activities.js';
+import { renderNotebook } from './notes.js';
 
 const app = document.getElementById('app');
 const who = document.getElementById('who');
@@ -34,6 +35,7 @@ async function start() {
   prog = (await backend.get(`progress/${cid}/${user.uid}/${lid}`)) || {};
   idx = Math.min(prog.screen || 0, lesson.screens.length - 1);
   backend.removeOnDisconnect(`presence/${cid}/${user.uid}`);
+  setupNotes();
   beat = setInterval(heartbeat, 20000);
   tick = setInterval(() => { const t = document.getElementById('timer'); if (t && cls?.live?.ends) t.textContent = '⏱ ' + mmss(cls.live.ends - backend.now()) + ' left'; }, 1000);
 }
@@ -101,14 +103,41 @@ function drawBar() {
       ? `<div class="statusbar turn"><span>Your turn${s.group ? ' · ' + esc(s.group.toLowerCase()) : ''} · ${esc(TYPE_NAMES[s.type])}</span><span id="timer">${L.ends ? '⏱ ' + mmss(L.ends - backend.now()) + ' left' : ''}</span></div>`
       : `<div class="statusbar live"><span>🔴 Live – following ${esc(cls.teacherName || 'your teacher')}</span><span>Screen ${i + 1} of ${lesson.screens.length}</span></div>`;
     const foot = app.querySelector('#foot');
-    foot.innerHTML = s.note ? `<div class="notes-reminder">📓 Copy the <span class="red">red words</span> into section ${esc(s.note)} of your OneNote notes. Your teacher moves to the next screen.</div>` : '';
+    foot.innerHTML = s.note ? `<div class="notes-reminder">${notesHint(s.note)} Your teacher moves to the next screen.</div>` : '';
   } else {
-    bar.innerHTML = '';
+    bar.innerHTML = s.note ? `<div class="notes-reminder" style="margin-bottom:12px">${notesHint(s.note)}</div>` : '';
     app.querySelector('#pos').textContent = `Screen ${i + 1} of ${lesson.screens.length}`;
     app.querySelector('#prev').disabled = i === 0;
     const nx = app.querySelector('#next');
     nx.disabled = i === lesson.screens.length - 1;
   }
+}
+
+const notesHint = tag => cls && cls.notesApp === 'onenote'
+  ? `📓 Copy the <span class="red">red words</span> into section ${esc(tag)} of your OneNote notes. (My notes → Copy for OneNote gives you the whole page.)`
+  : `📓 Fill in the <span class="red">red words</span> in section ${esc(tag)} of <a href="#" class="open-notes">My notes</a>.`;
+
+// My notes: a slide-out notebook for this lesson, saved to notes/{class}/{student}/{lesson}.
+function setupNotes() {
+  const btn = document.createElement('button');
+  btn.className = 'notes-fab'; btn.textContent = '📓 My notes';
+  const drawer = document.createElement('aside');
+  drawer.className = 'nb-drawer card';
+  drawer.innerHTML = `<div class="nb-head"><h2>My notes · ${esc(lesson.title)}</h2><button class="small ghost" id="nbClose">Close ✕</button></div><div id="nbBody" class="muted">Loading…</div>`;
+  document.body.append(btn, drawer);
+  let loaded = false;
+  const open = async () => {
+    drawer.classList.add('open');
+    if (loaded) return; loaded = true;
+    const data = (await backend.get(`notes/${cid}/${user.uid}/${lid}`).catch(() => null)) || {};
+    renderNotebook(drawer.querySelector('#nbBody'), lesson, {
+      data, title: `${lessonInfo(lid).n}. ${lesson.title}`,
+      save: v => backend.set(`notes/${cid}/${user.uid}/${lid}`, { ...v, at: backend.now() }),
+    });
+  };
+  btn.onclick = () => (drawer.classList.contains('open') ? drawer.classList.remove('open') : open());
+  drawer.querySelector('#nbClose').onclick = () => drawer.classList.remove('open');
+  document.addEventListener('click', e => { if (e.target.closest('.open-notes')) { e.preventDefault(); open(); } });
 }
 
 function drawList() {
@@ -134,7 +163,8 @@ function redrawScreen(soft = false) {
   cleanup = renderScreen(el, s, {
     role: 'student', live: !!L,
     canAnswer: L ? L.open === i : true,
-    value: r.v, locked: !!r.locked, key: reveal ?? undefined,
+    // Right/wrong colours only after the student has locked in AND the answer has been revealed or released.
+    value: r.v, locked: !!r.locked, key: r.locked && reveal != null ? reveal : undefined,
     game: L ? L.game : null, spotlight: L && L.spotlight && L.spotlight.screen === s.id ? L.spotlight.text : null,
     link,
     save: async (v, lock) => {

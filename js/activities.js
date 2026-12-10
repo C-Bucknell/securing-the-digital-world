@@ -164,6 +164,7 @@ R.spot = (el, s, ctx) => {
 R.path = (el, s, ctx) => {
   let trail = Array.isArray(ctx.value) ? ctx.value.slice() : [s.start];
   if (!trail.length || !s.nodes[trail[0]]) trail = [s.start];
+  let done = !!ctx.locked;
   const draw = () => {
     const node = s.nodes[trail[trail.length - 1]];
     const canPick = ctx.role === 'student' ? ctx.canAnswer : true;
@@ -172,11 +173,13 @@ R.path = (el, s, ctx) => {
       <div class="path-node ${node.end || ''}"><p>${esc(node.text)}</p>
         ${node.choices ? `<div class="options">${node.choices.map((c, i) => `<button class="opt" data-i="${i}" ${canPick ? '' : 'disabled'}>${esc(c.label)}</button>`).join('')}</div>`
           : `<p class="path-end">${node.end === 'good' ? '✔ Good outcome' : node.end === 'ok' ? '◐ Better, not best' : '✖ Poor outcome'}</p>
-             <button class="ghost" id="again" ${canPick ? '' : 'disabled'}>Try another path</button>`}</div>
+             <button class="ghost" id="again" ${canPick ? '' : 'disabled'}>Try another path</button>
+             ${ctx.role === 'student' && done ? '<p class="muted small">Your first path has been sent to your teacher. Explore the others as much as you like.</p>' : ''}`}</div>
       ${ctx.role === 'student' && !ctx.canAnswer ? '<p class="muted">Your teacher will unlock this activity.</p>' : ''}`;
     el.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       trail.push(node.choices[+b.dataset.i].to);
-      if (ctx.role === 'student') ctx.save(trail, !!s.nodes[trail[trail.length - 1]].end);
+      // The first path a student finishes is saved for the teacher; after that they can explore the others freely.
+      if (ctx.role === 'student' && !ctx.locked && !done) { done = !!s.nodes[trail[trail.length - 1]].end; ctx.save(trail, done); }
       draw();
     });
     const again = el.querySelector('#again'); if (again) again.onclick = () => { trail = [s.start]; draw(); };
@@ -403,7 +406,7 @@ export function renderScreen(el, s, ctx) {
   [...el.classList].filter(c => c.startsWith('screen-')).forEach(c => el.classList.remove(c));
   el.classList.add('screen', 'screen-' + s.type);
   const fn = R[s.type] || R.slide;
-  const tag = s.note ? `<span class="onenote">📓 OneNote ${esc(s.note)}</span>` : '';
+  const tag = s.note ? `<span class="onenote">📓 Notes ${esc(s.note)}</span>` : '';
   const meta = s.group || s.minutes ? `<div class="activity-meta">${[TYPE_NAMES[s.type], s.group, s.minutes ? s.minutes + ' min' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : '';
   const holder = document.createElement('div');
   el.innerHTML = tag + meta;

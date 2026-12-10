@@ -138,3 +138,21 @@ ol.steps li { margin-bottom: 8px; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 140%); background: var(--red); color: #fff; font-weight: 700; padding: 12px 20px; border-radius: 10px; transition: transform .25s; z-index: 80; max-width: 90vw; }
 .toast.show { transform: translate(-50%, 0); }
+
+/* My notes */
+.notes-fab { position: fixed; right: 18px; bottom: 18px; z-index: 55; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.nb-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); z-index: 70; overflow: auto; border-radius: 0; transform: translateX(105%); transition: transform .25s; box-shadow: -6px 0 24px rgba(0,0,0,.2); }
+.nb-drawer.open { transform: none; }
+.nb-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.nb-head h2 { margin: 0; font-size: 20px; }
+.nb-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.nb-sec { border-top: 2px solid var(--line); padding-top: 10px; margin-top: 14px; }
+.nb-sec h3 { font-size: 18px; }
+.nb-sec .tag { background: #7719aa; color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; }
+.nb-slide { font-size: 16px; margin-bottom: 8px; }
+.nb-slide .cards2, .nb-slide .cards3 { grid-template-columns: 1fr; gap: 8px; }
+.nb-slide .lesson-table { font-size: 14px; }
+input.nb-blank { display: inline-block; width: auto; padding: 2px 6px; margin: 0 3px; font-size: 15px; color: #c00000; font-weight: 700; border: 0; border-bottom: 2px solid #c00000; border-radius: 0; background: #fff7f7; }
+.nb-own { font-size: 15px; }
+.nb-slide { overflow-x: auto; }
+.nb-drawer { overflow-x: hidden; }

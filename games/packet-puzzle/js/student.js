@@ -290,11 +290,21 @@ function showR2() {
     <p>Every packet passes through routers on its way. <b>Any router can read plaintext.</b> Part A: you are a router – what can you read? Part B: rebuild and decode your own message.</p></div>
   <div class="row">
     <div class="col card"><h3>Part A · Router's-eye view</h3><p class="muted" style="margin-top:0">These packets passed through your router. Could you read each one?</p><div id="pool"></div><div id="poolfb"></div></div>
-    <div class="col card"><h3>Part B · Your incoming message</h3><p class="muted" style="margin-top:0">Some packets were sent in ROT13. Place each packet, then decode the red ones.</p>
-      <table class="rot-table"><tr>${top.map(c => `<td>${c}</td>`).join('')}</tr><tr>${bot.map(c => `<td>${c}</td>`).join('')}</tr></table>
+    <div class="col card"><h3>Part B · Rebuild your incoming message</h3>
+      <ol class="howto">
+        <li><b>Click a packet</b> below. It lights up.</li>
+        <li><b>Click the slot with the same number</b> (look at "Packet 3 of 8" in the header).</li>
+        <li><b>Red packets are encrypted with ROT13.</b> In the slot, type the decoded words and click <b>Check</b>.</li>
+      </ol>
       <div class="packets" id="inbox2" style="margin-top:10px"></div></div>
   </div>
-  <div class="card"><h3>Rebuild and decode</h3><div class="slots" id="slots2"></div><div id="slotfb2"></div></div>
+  <div class="card"><h3>Part B · Message slots <span class="muted small" id="r2count"></span></h3>
+    <div id="r2hint" class="hint-line"></div>
+    <div class="slots" id="slots2"></div><div id="slotfb2"></div>
+    <details class="rot-help" open><summary><b>How to decode ROT13</b></summary>
+      <p>Find each letter in the table and swap it for the letter directly above or below it. Spaces stay as spaces.</p>
+      <table class="rot-table"><tr>${top.map(c => `<td>${c}</td>`).join('')}</tr><tr>${bot.map(c => `<td>${c}</td>`).join('')}</tr></table>
+      <p class="muted">Example: <b style="color:var(--red)">URYYB</b> → U↔H, R↔E, Y↔L, Y↔L, B↔O → <b>HELLO</b></p></details></div>
   <div id="r2done"></div>`;
   renderPool(); renderInbox2(); renderSlots2(); checkR2();
 }
@@ -320,14 +330,24 @@ function renderInbox2() {
     const enc = R2_ENCRYPTED.includes(n);
     return `<div class="packet ${enc ? 'enc' : ''} ${r2.placed.has(n) ? 'placed' : ''} ${r2.selected === n ? 'selected' : ''}" data-n="${n}"><div class="hdr"><b>Packet ${n} of 8</b><br>Protocol: TCP</div><div class="data">${esc(r2Data(n))}</div></div>`;
   }).join('');
-  box.querySelectorAll('.packet').forEach(el => el.onclick = () => { const n = +el.dataset.n; if (r2.placed.has(n)) return; r2.selected = n; renderInbox2(); });
+  box.querySelectorAll('.packet').forEach(el => el.onclick = () => { const n = +el.dataset.n; if (r2.placed.has(n)) return; r2.selected = n; renderInbox2(); r2Hint(); });
+  r2Hint();
+}
+function r2Hint() {
+  const h = $('#r2hint'); if (!h) return;
+  const toDecode = R2_ENCRYPTED.filter(n => r2.placed.has(n) && !r2.decoded.has(n));
+  $('#r2count').textContent = `· placed ${r2.placed.size} of 8 · decoded ${R2_ENCRYPTED.filter(n => r2.decoded.has(n)).length} of ${R2_ENCRYPTED.length}`;
+  h.innerHTML = r2.selected != null ? `👉 Packet ${r2.selected} selected – now click <b>Slot ${r2.selected}</b>.`
+    : toDecode.length ? `👉 Decode the red packet${toDecode.length > 1 ? 's' : ''} in slot ${toDecode.join(', ')}: type the words, then click Check.${r2.placed.size < 8 ? ' Or click another packet in Part B.' : ''}`
+    : r2.placed.size < 8 ? '👉 Click a packet in Part B to pick it up.'
+    : '✔ Message rebuilt and decoded.';
 }
 function renderSlots2() {
   const box = $('#slots2');
   box.innerHTML = Array.from({ length: 8 }, (_, i) => {
     const n = i + 1, f = r2.placed.has(n), enc = R2_ENCRYPTED.includes(n);
     let inner = '';
-    if (f && enc && !r2.decoded.has(n)) inner = `<span class="txt" style="color:var(--red)">${esc(r2Data(n))}</span><input type="text" data-n="${n}" placeholder="Decode…" style="margin-top:6px;font-size:14px;padding:5px"><button class="small" data-dec="${n}" style="margin-top:4px">Check</button>`;
+    if (f && enc && !r2.decoded.has(n)) inner = `<span class="txt" style="color:var(--red)">${esc(r2Data(n))}</span><input type="text" data-n="${n}" placeholder="Type the decoded words" style="margin-top:6px;font-size:14px;padding:5px"><button class="small" data-dec="${n}" style="margin-top:4px">Check</button>`;
     else if (f) inner = `<span class="txt">${esc(r2.parts[i])}</span>`;
     return `<div class="slot ${f ? 'filled' : ''} ${f && enc && !r2.decoded.has(n) ? 'enc' : ''}" data-n="${n}"><span class="num">Slot ${n}</span>${inner}</div>`;
   }).join('');
@@ -337,11 +357,11 @@ function renderSlots2() {
     if (r2.placed.has(n) || r2.selected == null) return;
     if (r2.selected !== n) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); $('#slotfb2').innerHTML = `<div class="feedback bad">Check the packet number in the header.</div>`; return; }
     r2.placed.add(n); r2.selected = null; $('#slotfb2').innerHTML = '';
-    save('r2', { placed: [...r2.placed] }); renderSlots2(); renderInbox2(); checkR2();
+    save('r2', { placed: [...r2.placed] }); renderSlots2(); renderInbox2(); r2Hint(); checkR2();
   });
   box.querySelectorAll('button[data-dec]').forEach(b => b.onclick = () => {
     const n = +b.dataset.dec, inp = box.querySelector(`input[data-n="${n}"]`);
-    if (norm(inp.value) === norm(r2.parts[n - 1])) { r2.decoded.add(n); save('r2', { decoded: [...r2.decoded] }); renderSlots2(); checkR2(); }
+    if (norm(inp.value) === norm(r2.parts[n - 1])) { r2.decoded.add(n); save('r2', { decoded: [...r2.decoded] }); renderSlots2(); r2Hint(); checkR2(); }
     else { $('#slotfb2').innerHTML = `<div class="feedback bad">Not quite – swap each letter with the one above or below it in the ROT13 table.</div>`; }
   });
 }

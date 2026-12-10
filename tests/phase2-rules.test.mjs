@@ -163,3 +163,25 @@ test('a group can send a short message once it has joined; it cannot pretend to 
 test('Packet Puzzle data does not touch the Encrypt & Ambush games path', async () => {
   await assertFails(set(ref(tA(), 'games/ABCD/groups/s2'), { name: 'x' }));
 });
+
+// ---------------------------------------------------------------- My notes
+test('a member saves their own lesson notes; classmates cannot read or write them', async () => {
+  const n = { b: { 'network-0': 'network' }, f: { N1: 'A LAN is local.' }, at: 1 };
+  await assertSucceeds(set(ref(stu(2), 'notes/c1/s2/P05'), n));
+  await assertSucceeds(get(ref(stu(2), 'notes/c1/s2/P05')));
+  await assertFails(get(ref(stu(3), 'notes/c1/s2/P05')));
+  await assertFails(set(ref(stu(3), 'notes/c1/s2/P05'), n));
+  await assertFails(set(ref(stu(9), 'notes/c1/s9/P05'), n));
+});
+test('notes must be the right shape and size', async () => {
+  await assertFails(set(ref(stu(2), 'notes/c1/s2/P05'), { b: {}, f: { N1: 'x' } }));
+  await assertFails(set(ref(stu(2), 'notes/c1/s2/P05'), { f: { N1: 'x'.repeat(3001) }, at: 1 }));
+  await assertFails(set(ref(stu(2), 'notes/c1/s2/P05'), { b: { a: 'x'.repeat(61) }, at: 1 }));
+  await assertFails(set(ref(stu(2), 'notes/c1/s2/P05'), { f: { hack: 'x' }, at: 1 }));
+  await assertFails(set(ref(stu(2), 'notes/c1/s2/P05'), { score: 5, at: 1 }));
+});
+test('the class teacher and admins can read class notes; other teachers cannot', async () => {
+  await assertSucceeds(get(ref(tA(), 'notes/c1')));
+  await assertSucceeds(get(ref(admin(), 'notes/c1')));
+  await assertFails(get(ref(tB(), 'notes/c1')));
+});

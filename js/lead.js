@@ -10,6 +10,7 @@ const who = document.getElementById('who');
 const sub = document.getElementById('sub');
 const q = new URLSearchParams(location.search);
 const cid = q.get('c'), lid = q.get('l');
+let resetArmed = 0;
 let user, lesson, cls = null, members = {}, presence = {}, responses = {}, keys = {}, shown = '', cleanup = () => {}, projector = false;
 const ONLINE_MS = 60000;
 
@@ -134,12 +135,22 @@ function drawSide() {
       ${missing.length ? `<p class="muted small">Not here: ${missing.map(esc).join(', ')} (attendance is confirmed in Phase 3)</p>` : ''}</div>
     ${rs ? `<div class="card"><h3>${ri === i ? '' : 'Last '}${esc(TYPE_NAMES[rs.type])} · Screen ${ri + 1}</h3>${summarise(rs, results, keys[rs.id], names)}</div>` : ''}
     <div class="card"><h3>Coming up</h3><div class="small">${upcoming || '<span class="muted">End of the lesson.</span>'}</div>
-      <p class="small" style="margin-top:10px"><button class="small ghost" id="releaseAll">Release all answers for self-paced</button></p></div>`;
+      <p class="small" style="margin-top:10px"><button class="small ghost" id="releaseAll">Release all answers for self-paced</button></p></div>
+    <div class="card"><h3>Start fresh</h3><p class="muted small">Clears every student's answers for this lesson and hides any revealed answers. Use it before re-running a lesson.</p>
+      <button class="small warn" id="resetAll">${Date.now() - resetArmed < 4000 ? 'Click again to clear all answers' : 'Clear all answers'}</button></div>`;
   side.querySelectorAll('details').forEach(d => { if (keep.includes(d.querySelector('summary').textContent)) d.open = true; });
   side.querySelectorAll('[data-spot]').forEach(b => b.onclick = () => {
     const r = results[b.dataset.spot];
     if (r) setLive({ spotlight: { screen: rs.id, text: r.v.pair } });
   });
+  const rb = side.querySelector('#resetAll');
+  rb.onclick = async () => {
+    if (Date.now() - resetArmed >= 4000) { resetArmed = Date.now(); drawSide(); setTimeout(drawSide, 4100); return; }
+    resetArmed = 0;
+    await backend.remove(`responses/${cid}/${lid}`);
+    await backend.remove(`classes/${cid}/reveals/${lid}`);
+    await setLive({ spotlight: null });
+  };
   side.querySelector('#releaseAll').onclick = async () => {
     const upd = {}; Object.entries(keys).forEach(([sid, k]) => { upd[sid] = k; });
     if (!Object.keys(upd).length) return;
