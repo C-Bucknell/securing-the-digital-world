@@ -1,5 +1,5 @@
 // Lesson 4 – Encrypt & Ambush (mirrors the "Lesson 4" section of the Ciphers deck, as taught).
-// Encrypt & Ambush runs on its own site until it is integrated. CHECK the link below is the game's live address.
+// Encrypt & Ambush runs on its own site (Firebase Hosting) until it is integrated.
 const EA_URL = 'https://encrypt-and-ambush.web.app/';
 
 export default {
@@ -33,7 +33,7 @@ export default {
           <li>Join with the game code on the board and pick your team colour.</li>
           <li>Encrypt your command with your team's method, and keep your key secret.</li>
           <li>When a command is revealed, race to crack it!</li></ol>`,
-      teacher: 'Run the game from the Encrypt & Ambush teacher console. If the site is down, use the paper rules (hidden slides 15–18 in the Ciphers deck).',
+      teacher: 'Run the game from the Encrypt & Ambush teacher console. If the site is down, use the paper rules (hidden slides 15–18 in the Ciphers deck). From this screen until you end the lesson, the on-screen cipher wheel is locked on students\' devices (in every lesson), so they must encrypt with their paper wheels.',
     },
     {
       id: 'debrief', type: 'tps', title: 'Debrief', group: 'Pairs', minutes: 6,

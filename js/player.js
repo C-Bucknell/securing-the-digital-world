@@ -2,7 +2,7 @@
 // lesson.html?c=<classId>&l=<lessonId>
 import { backend, DEMO } from './backend.js';
 import { esc, showDemoBanner, link } from './ui.js';
-import { loadLesson, lessonInfo, lessonState } from './lessons.js';
+import { loadLesson, lessonInfo, lessonState, lockedSims } from './lessons.js';
 import { renderScreen, takesResponse, TYPE_NAMES } from './activities.js';
 import { renderNotebook } from './notes.js';
 
@@ -168,12 +168,13 @@ function redrawScreen(soft = false) {
   const r = resp[s.id] || {};
   const reveal = ((cls.reveals || {})[lid] || {})[s.id];
   // A soft redraw (class data changed) keeps what the student is typing unless something they see has changed.
-  const sig = JSON.stringify([s.id, !!r.locked, reveal != null, L ? L.open === i : true, L?.game?.code || '', L?.spotlight || '']);
+  const simLock = s.type === 'sim' ? lockedSims(cls.live) : null; // e.g. the cipher wheel during Encrypt & Ambush
+  const sig = JSON.stringify([s.id, !!r.locked, reveal != null, L ? L.open === i : true, L?.game?.code || '', L?.spotlight || '', !!simLock]);
   if (soft && el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   cleanup();
   cleanup = renderScreen(el, s, {
-    role: 'student', live: !!L,
+    role: 'student', live: !!L, simLock,
     canAnswer: L ? L.open === i : true,
     // Right/wrong colours only after the student has locked in AND the answer has been revealed or released.
     value: r.v, locked: !!r.locked, key: r.locked && reveal != null ? reveal : undefined,

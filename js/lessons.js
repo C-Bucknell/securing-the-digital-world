@@ -3,7 +3,9 @@ export const LESSONS = [
   { id: 'P01', n: 1, title: 'Authentication and MFA', icon: '🔐', week: 1, ready: true },
   { id: 'P02', n: 2, title: 'Spot the Scam', icon: '🕵️', week: 1, ready: true },
   { id: 'P03', n: 3, title: 'Encryption and classical ciphers', icon: '📜', week: 2, ready: true },
-  { id: 'P04', n: 4, title: 'Encrypt & Ambush', icon: '⚔️', week: 2, ready: true, noNotes: true },
+  // lockSims: while the teacher leads this lesson at or past screen index `from`, students' simulators of these kinds are locked
+  // in every lesson (so the cipher wheel can't be used during the Encrypt & Ambush game). Screen 3 is "Play Encrypt & Ambush".
+  { id: 'P04', n: 4, title: 'Encrypt & Ambush', icon: '⚔️', week: 2, ready: true, noNotes: true, lockSims: { from: 3, sims: ['caesar'], why: 'while the Encrypt & Ambush game is on' } },
   { id: 'P05', n: 5, title: 'Networks and packets', icon: '📦', week: 3, ready: true },
   { id: 'P06', n: 6, title: 'Securing data in transit: HTTPS and XOR', icon: '🔒', week: 3, ready: true },
   { id: 'P07', n: 7, title: 'Formative + when scams get smart', icon: '🤖', week: 4, ready: true },
@@ -31,3 +33,10 @@ export async function loadLesson(id) {
   return (await import(`../lessons/${id}.js`)).default;
 }
 export const lessonInfo = id => LESSONS.find(l => l.id === id);
+
+// Simulators locked for students by the class's live lesson (see lockSims above). Returns { sims, why } or null.
+export function lockedSims(live) {
+  const m = live && live.lessonId && LESSONS.find(l => l.id === live.lessonId);
+  if (!m || !m.lockSims || (live.screen || 0) < m.lockSims.from) return null;
+  return m.lockSims;
+}
