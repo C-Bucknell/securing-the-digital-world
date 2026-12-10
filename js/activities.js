@@ -153,7 +153,7 @@ R.spot = (el, s, ctx) => {
         return `<button class="${cls}" data-id="${p.id}" style="left:${p.x}%;top:${p.y}%" ${disabled(ctx)}>${esc(p.label)}</button>`;
       }).join('')}</div>
       ${ctx.role === 'student' ? `<p class="muted small">${v.size} selected</p>` : ''}
-      ${ctx.role === 'student' && ctx.locked ? feedback(mark(s, [...v], ctx.key), 'You found them all!', 'Not quite – the green ones are the places someone could read it.') : ''}
+      ${ctx.role === 'student' && ctx.locked ? feedback(mark(s, [...v], ctx.key), s.good || 'You found them all!', s.bad || (s.scene === 'cafe' ? 'Not quite – the green ones are the places someone could read it.' : 'Not quite – the green ones are the right answers.')) : ''}
       ${lockBar(ctx)}`;
     el.querySelectorAll('.spotb').forEach(b => b.onclick = () => { const id = b.dataset.id; v.has(id) ? v.delete(id) : v.add(id); ctx.save([...v], false); draw(); });
     const lk = el.querySelector('.lock'); if (lk) lk.onclick = () => ctx.save([...v], true);
@@ -272,6 +272,7 @@ R.game = (el, s, ctx) => {
 
 /* ---------- simulators ---------- */
 const SIMS = {};
+SIMS.none = () => {}; // text-answer tasks that need no simulator
 SIMS.caesar = (el, s, ctx) => {
   const box = document.createElement('div');
   el.appendChild(box);
@@ -391,7 +392,7 @@ SIMS.packets = (el) => {
   return clear;
 };
 R.sim = (el, s, ctx) => {
-  el.innerHTML = `${head(s)}${s.intro ? `<p>${fmt(s.intro)}</p>` : ''}<div class="simhost"></div>`;
+  el.innerHTML = `${head(s)}${s.intro ? `<div class="intro">${fmt(s.intro)}</div>` : ''}<div class="simhost"></div>`;
   const cleanup = (SIMS[s.sim] || (() => {}))(el.querySelector('.simhost'), s, ctx);
   if (s.task) {
     const t = document.createElement('div'); t.className = 'sim-task';

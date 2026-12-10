@@ -8,3 +8,6 @@ desktop.ini
 # Answer keys: uploaded to the database (lessonKeys), never published
 keys/
 .claude/
+
+# Lesson content drop folder (copied into lessons/; keys go to keys/)
+Lesson Content for Claude Code/

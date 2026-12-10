@@ -1,6 +1,6 @@
 // Lesson 4 – Encrypt & Ambush (mirrors the "Lesson 4" section of the Ciphers deck, as taught).
 // Encrypt & Ambush runs on its own site until it is integrated. CHECK the link below is the game's live address.
-const EA_URL = 'https://c-bucknell.github.io/encrypt-and-ambush/';
+const EA_URL = 'https://encrypt-and-ambush.web.app/';
 
 export default {
   id: 'P04',
