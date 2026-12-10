@@ -283,6 +283,31 @@
           }
         }
       }
+    },
+    "polGames": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && (root.child('teachers/' + auth.uid + '/status').val() === 'active' || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))) || (data.exists() && data.child('teacher').val() === auth.uid))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z]{4}$/) && newData.child('teacher').val() === auth.uid && newData.child('count').isNumber() && newData.child('count').val() >= 5 && newData.child('count').val() <= 100)"
+      }
+    },
+    "polPlayers": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && root.child('polGames').child($code).exists() && ((auth.uid === $uid && root.child('polGames').child($code).child('status').val() !== 'closed') || root.child('polGames').child($code).child('teacher').val() === auth.uid)",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "answers": {
+            "$i": {
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 140"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

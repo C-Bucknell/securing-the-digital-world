@@ -28,7 +28,7 @@ It must support many classes and many schools at the same time. Each school is s
 ## 3. Decisions already made
 | Area | Decision |
 | --- | --- |
-| Unit length | 12 lessons (6 weeks of two 50-minute periods). P1–P4 have already been taught this round; their platform versions must mirror what was taught |
+| Unit length | 12 lessons (6 weeks of two 50-minute periods). Lesson 11 is a recap with Phish or Legit, not a revision lesson: students revise on their own. P1–P4 have already been taught this round; their platform versions must mirror what was taught |
 | Sign-in | Students: Microsoft account (main) **or** class-code login (class code + username + password). Teachers: Microsoft only |
 | Joining | The teacher creates a class and gets a 6-character joining code; students join with it and choose an alias (as Encrypt & Ambush does) |
 | Teachers | Request access, then an owner or admin approves them and assigns their school. Same `teachers` and `roles` model as Encrypt & Ambush |
@@ -50,7 +50,7 @@ It must support many classes and many schools at the same time. Each school is s
 - `teacher.html` + `js/teacher.js`:
   - teacher sign-in and access request
   - My classes, create a class (joining code)
-  - class view: open/close joining; set each of the 12 lessons to **Locked/Open**; a **Lead** button on any open lesson (writes `classes/{cid}/live`) and **Stop leading**; student list; remove a student; class-list CSV
+  - class view: open/close joining; set each of the 12 lessons to **Locked / Teacher-led only / Self-paced**; a **Lead** button on any open lesson (writes `classes/{cid}/live`) and **Stop leading**; student list; remove a student; class-list CSV
   - student mission map: an open lesson shows "Open – self-paced", or "Live now – join your teacher" while it's being led
   - Administration tab (owners and admins): add schools; approve, reject or switch off teachers; assign schools
 - `js/backend.js`: Firebase backend plus a **demo backend** (add `?demo` to the URL; localStorage + BroadcastChannel, shared between tabs of one browser).
@@ -164,7 +164,7 @@ It must support many classes and many schools at the same time. Each school is s
 ### Existing games to bring in
 Each is in Unit Files and runs as ES modules with the same backend pattern (`DEMO` localStorage + Firebase):
 - **Packet Puzzle Live** (`Lesson 05 - Packet Puzzle Live - Game`, used in P5): **rename its paths from `games/groups/traffic` to `ppGames/ppGroups/ppTraffic`**, because `games` clashes with Encrypt & Ambush.
-- **Phish or Legit** (`Lesson 07 - Phish or Legit - Game`, used in P11): 100-message bank, red-flag scoring, teacher dashboard, CSVs. Paths `polGames/polPlayers`. Add an **Unsolicited** red flag.
+- **Phish or Legit** (`Lesson 07 - Phish or Legit - Game`, now in `games/phish-or-legit`, used in P11): 100-message bank, red-flag scoring, teacher dashboard, CSVs. Paths `polGames/polPlayers`. Add an **Unsolicited** red flag.
 - **Still to build:**
   - Password Lab (P8): Crack Clock, Crack Order, and an MFA bank-transfer ending
   - Code Breakers (P9): frequency analysis
@@ -184,8 +184,8 @@ Each is in Unit Files and runs as ES modules with the same backend pattern (`DEM
 | 8 | Cracking passwords and hardware | S03, S01 | Password Lab (incl. MFA bank transfer), Build the Rig |
 | 9 | Breaking ciphers | S02, D02, D03 | Code Breakers, Vigenère challenge |
 | 10 | Digital footprint and privacy | D06, C05 | Sharing Cards, Stranger Detective |
-| 11 | Revision | all | Phish or Legit, revision showdown |
-| 12 | Summative test (40 marks) | all | Unbreakable Cipher for early finishers |
+| 11 | Recap and Phish or Legit | all | Phish or Legit (recap, not revision) |
+| 12 | Summative assessment (40 marks) | all | Unbreakable Cipher for early finishers |
 
 Tracing algorithms (C02), programming, decomposition and project management belong to the separate micro:bit and HTML/CSS units, so they're **not** covered here.
 

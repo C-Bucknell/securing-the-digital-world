@@ -241,24 +241,33 @@ R.exit = (el, s, ctx) => {
   el.querySelector('.lock').onclick = () => { const g = grab(); if (g.a.some(a => a.trim().length < 2) || !g.c) { el.querySelector('.lock').textContent = 'Answer every question first'; return; } ctx.save(g, true); };
 };
 
+// Games that run in their own page (games/<kind>/). s.game names the game; the live game is { kind, code }.
+export const GAMES = {
+  'packet-puzzle': { name: 'Packet Puzzle', solo: 'The solo version runs on your own device, one round at a time.' },
+  'phish-or-legit': { name: 'Phish or Legit', solo: 'The solo version gives you 15 messages on your own device. Nothing is saved.' },
+};
 R.game = (el, s, ctx) => {
-  const g = ctx.game;
-  const url = (page, q) => { const u = ctx.link('games/packet-puzzle/' + page); return u + (u.includes('?') ? '&' : '?') + q; };
+  const kind = s.game || 'packet-puzzle', info = GAMES[kind];
+  // A game started on another screen (a different game) doesn't count here.
+  const g = ctx.game && (ctx.game.kind || 'packet-puzzle') === kind ? ctx.game : null;
+  const url = (page, q) => { const u = ctx.link(`games/${kind}/` + page); return u + (u.includes('?') ? '&' : '?') + q; };
   let action = '';
   if (ctx.role === 'teacher') {
     action = g && g.code
       ? `<div class="game-code">Game code <b>${esc(g.code)}</b></div><a class="btn" href="${url('teacher.html', 'code=' + esc(g.code))}" target="_blank">Open game dashboard</a>`
-      : `<button id="startGame">Start Packet Puzzle game</button>`;
+      : `<button id="startGame">Start ${esc(info.name)} game</button>`;
   } else if (ctx.role === 'student') {
     action = g && g.code
-      ? `<a class="btn" href="${url('index.html', 'code=' + esc(g.code))}" target="_blank">Open Packet Puzzle (game ${esc(g.code)})</a>`
+      ? `<a class="btn" href="${url('index.html', 'code=' + esc(g.code))}" target="_blank">Open ${esc(info.name)} (game ${esc(g.code)})</a>`
       : ctx.live ? '<p class="muted">Your teacher will start the game.</p>'
         : `<a class="btn" href="${url('index.html', 'solo')}" target="_blank">Play the solo version</a>
-           <p class="muted small">Missed the class game? The solo version runs on your own device, one round at a time.</p>`;
+           <p class="muted small">Missed the class game? ${esc(info.solo)}</p>`;
+  } else if (g && g.code) {
+    action = `<div class="game-code">Game code <b>${esc(g.code)}</b></div>`;
   }
   el.innerHTML = `${head(s)}<ol class="steps">${s.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     ${s.watch ? `<div class="watch"><b>Watch for:</b> ${esc(s.watch)}</div>` : ''}<div class="game-action">${action}</div>`;
-  const b = el.querySelector('#startGame'); if (b) b.onclick = () => ctx.startGame();
+  const b = el.querySelector('#startGame'); if (b) b.onclick = () => ctx.startGame(kind);
 };
 
 /* ---------- simulators ---------- */

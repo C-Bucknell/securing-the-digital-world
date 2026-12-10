@@ -35,7 +35,7 @@ async function start() {
   prog = (await backend.get(`progress/${cid}/${user.uid}/${lid}`)) || {};
   idx = Math.min(prog.screen || 0, lesson.screens.length - 1);
   backend.removeOnDisconnect(`presence/${cid}/${user.uid}`);
-  setupNotes();
+  if (Object.keys(lesson.notes || {}).length) setupNotes(); // the recap lesson has no notes pages
   beat = setInterval(heartbeat, 20000);
   tick = setInterval(() => { const t = document.getElementById('timer'); if (t && cls?.live?.ends) t.textContent = '⏱ ' + mmss(cls.live.ends - backend.now()) + ' left'; }, 1000);
 }
@@ -62,8 +62,13 @@ async function markSeen(i) {
 function draw() {
   if (me === false) { app.innerHTML = `<div class="card">You're not in this class. <a href="${link('index.html')}">Back to my classes</a></div>`; return; }
   if (!cls || !me) return;
-  if (lessonState((cls.lessons || {})[lid]) === 'locked') {
-    app.innerHTML = `<div class="card">Your teacher hasn't opened this mission yet. <a href="${link('index.html')}">Back to the mission map</a></div>`; shown = ''; return;
+  const state = lessonState((cls.lessons || {})[lid]);
+  if (state === 'locked' || (state === 'led' && !live())) {
+    app.dataset.layout = '';
+    app.innerHTML = state === 'locked'
+      ? `<div class="card">Your teacher hasn't opened this mission yet. <a href="${link('index.html')}">Back to the mission map</a></div>`
+      : `<div class="card"><h2>Waiting for your teacher</h2><p>This mission runs when your teacher leads it. Keep this page open and it will start when they do.</p><p><a href="${link('index.html')}">Back to the mission map</a></p></div>`;
+    shown = ''; return;
   }
   const info = lessonInfo(lid);
   sub.textContent = `${cls.name} · Mission ${info.n} · ${lesson.title}`;

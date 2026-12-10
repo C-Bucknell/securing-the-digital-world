@@ -274,13 +274,18 @@ function drawTab() {
   }
 }
 
-async function startGame() {
+// Starts a class game from a game screen. Each game keeps its own codes (ppGames/ or polGames/).
+async function startGame(kind = 'packet-puzzle') {
+  const root = kind === 'phish-or-legit' ? 'polGames/' : 'ppGames/';
   const L4 = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code, tries = 0;
   do { code = Array.from({ length: 4 }, () => L4[Math.floor(Math.random() * L4.length)]).join(''); tries++; }
-  while ((await backend.get('ppGames/' + code).catch(() => null)) && tries < 10);
-  await backend.set('ppGames/' + code, { teacher: user.uid, status: 'lobby', createdAt: backend.now(), classId: cid });
-  await setLive({ game: { kind: 'packet-puzzle', code } });
+  while ((await backend.get(root + code).catch(() => null)) && tries < 10);
+  const game = kind === 'phish-or-legit'
+    ? { teacher: user.uid, status: 'lobby', count: 20, showBoard: false, title: cls.name || 'Phish or Legit', createdAt: backend.now(), classId: cid }
+    : { teacher: user.uid, status: 'lobby', createdAt: backend.now(), classId: cid };
+  await backend.set(root + code, game);
+  await setLive({ game: { kind, code } });
 }
 
 start();

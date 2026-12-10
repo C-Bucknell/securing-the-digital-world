@@ -172,13 +172,15 @@ function openClass(cid) {
           const st = lessonState(states[l.id]);
           const isLive = live && live.lessonId === l.id;
           const done = progress[l.id] && progress[l.id].done;
-          const label = st === 'locked' ? 'Locked' : isLive ? 'Live now – join your teacher' : done ? 'Completed ✔' : l.ready ? 'Open – self-paced' : 'Open – coming soon';
-          return `<button class="mission ${isLive ? 'live' : done && st !== 'locked' ? 'done' : st}" data-id="${l.id}" ${st === 'locked' ? 'disabled' : ''}>
+          const shut = st === 'locked' || (st === 'led' && !isLive);
+          const label = st === 'locked' ? 'Locked' : isLive ? 'Live now – join your teacher' : st === 'led' ? 'Opens when your teacher leads it'
+            : done ? 'Completed ✔' : l.ready ? 'Open – self-paced' : 'Open – coming soon';
+          return `<button class="mission ${isLive ? 'live' : shut ? 'locked' : done ? 'done' : st}" data-id="${l.id}" ${shut ? 'disabled' : ''}>
             <span class="m-num">${l.n}</span><span class="m-icon">${l.icon}</span>
             <span class="m-title">${esc(l.title)}</span><span class="m-state">${esc(label)}</span></button>`;
         }).join('')}
       </div>
-      <p class="muted small">Your teacher opens each mission. When your teacher is leading a mission, it shows <b>Live now</b> – join in and your screen follows theirs. Missed a lesson? Any open mission can be done at your own pace.</p>
+      <p class="muted small">Your teacher opens each mission. When your teacher is leading a mission, it shows <b>Live now</b> – join in and your screen follows theirs. Missions marked <b>Open – self-paced</b> can be done at your own pace, for example to catch up on a lesson you missed.</p>
     </div>`;
     $('#back').onclick = () => { clearSubs(); showMyClasses(); };
     $('#editAlias').onclick = () => {

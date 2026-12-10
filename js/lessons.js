@@ -1,4 +1,4 @@
-// The unit's 12 lessons (missions). A lesson with ready: true has a content file in lessons/ (e.g. lessons/P05.js).
+// The unit's 12 lessons (missions). Lesson 11 is a recap (not a teacher-run revision lesson: students revise on their own). A lesson with ready: true has a content file in lessons/ (e.g. lessons/P05.js).
 export const LESSONS = [
   { id: 'P01', n: 1, title: 'Authentication and MFA', icon: '🔐', week: 1 },
   { id: 'P02', n: 2, title: 'Spot the Scam', icon: '🕵️', week: 1 },
@@ -10,18 +10,20 @@ export const LESSONS = [
   { id: 'P08', n: 8, title: 'Cracking passwords and hardware', icon: '🧮', week: 4 },
   { id: 'P09', n: 9, title: 'Breaking ciphers', icon: '🧩', week: 5 },
   { id: 'P10', n: 10, title: 'Digital footprint and privacy', icon: '👣', week: 5 },
-  { id: 'P11', n: 11, title: 'Revision', icon: '🎯', week: 6 },
-  { id: 'P12', n: 12, title: 'Summative test', icon: '🏁', week: 6 },
+  { id: 'P11', n: 11, title: 'Recap and Phish or Legit', icon: '🎣', week: 6, ready: true, noNotes: true },
+  { id: 'P12', n: 12, title: 'Summative assessment', icon: '🏁', week: 6 },
 ];
 
 // Whether a lesson is available to a class. Any open lesson can be led by the teacher
 // (students' screens follow) or done self-paced (catch-up, absence, teacher away).
+// locked – students can't see it · led – only while the teacher leads it · open – self-paced any time (and the teacher can still lead it)
 export const LESSON_STATES = {
   locked: 'Locked',
-  open: 'Open',
+  led: 'Teacher-led only',
+  open: 'Self-paced',
 };
-// Older values from early test classes all mean "open".
-export const lessonState = v => (!v || v === 'locked' ? 'locked' : 'open');
+// Older values from early test classes all mean "open" (self-paced).
+export const lessonState = v => (!v || v === 'locked' ? 'locked' : v === 'led' ? 'led' : 'open');
 
 // Loads a lesson's content file (screens, red note words, OneNote tags).
 export async function loadLesson(id) {

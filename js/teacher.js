@@ -13,6 +13,11 @@ let user = null, access = null, unsub = [], tab = 'classes', screen = '';
 showDemoBanner();
 const clearSubs = () => { unsub.forEach(u => u()); unsub = []; };
 
+function alertBox(msg) {
+  const d = document.createElement('div'); d.className = 'feedback bad'; d.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:50';
+  d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+}
+
 // Two-click confirm without browser dialogs.
 function confirmButton(btn, label, action) {
   btn.onclick = () => {
@@ -176,6 +181,9 @@ function openClass(cid, classTab = 'overview') {
   screen = 'class';
   history.replaceState(null, '', link('teacher.html', { c: cid }));
   let cls = null, members = {}, drawnTab = '';
+  const keyCounts = {};
+  LESSONS.filter(l => l.ready).forEach(l => backend.get('lessonKeys/' + l.id)
+    .then(k => { keyCounts[l.id] = Object.keys(k || {}).length; if (classTab === 'overview') render(); }).catch(() => {}));
   const render = () => {
     if (!cls) return;
     if (classTab !== 'overview') {
@@ -193,6 +201,17 @@ function openClass(cid, classTab = 'overview') {
     const live = cls.live && cls.live.lessonId ? cls.live : null;
     const rows = Object.entries(members).sort((a, b) => a[1].alias.localeCompare(b[1].alias));
     const origin = location.href.replace(/teacher\.html.*$/, '');
+    // Answers menu: Hidden (none shown), Released (all shown) or "Some shown" (revealed one by one while leading).
+    const answersMenu = lid => {
+      const n = Object.keys((cls.reveals || {})[lid] || {}).length;
+      const total = (keyCounts[lid] ?? null);
+      if (total === 0) return '<span class="muted small">Nothing to mark</span>';
+      const state = !n ? 'hidden' : total != null && n >= total ? 'released' : 'some';
+      return `<select data-answers="${lid}" title="Whether students see right/wrong after locking in">
+        <option value="hidden" ${state === 'hidden' ? 'selected' : ''}>Hidden</option>
+        ${state === 'some' ? `<option value="some" selected disabled>${n} shown</option>` : ''}
+        <option value="released" ${state === 'released' ? 'selected' : ''}>Released</option></select>`;
+    };
     app.innerHTML = classHead() + `
     <div class="row" style="margin-top:12px">
       <div class="col card center" style="flex:0 0 320px"><div class="muted">${esc(cls.name)} · joining code</div>
@@ -207,15 +226,17 @@ function openClass(cid, classTab = 'overview') {
           : '<b>On this platform:</b> students fill the blanks and their own notes in My notes. It saves as they type, you can see how many blanks they\'ve filled in Progress, and they can still copy or download it to OneNote, Word or PDF.'}</p>
       </div>
       <div class="col card"><h2>Lessons</h2>
-        <p class="muted small">Open a lesson to make it available. Any open lesson can be led by you (students' screens follow yours) or done self-paced by students who missed it or when you're away.</p>
+        <p class="muted small"><b>Locked:</b> students can't see it. <b>Teacher-led only:</b> students can join only while you lead it. <b>Self-paced:</b> students can work through it any time (to catch up, or when you're away), and you can still lead it.
+          <b>Answers</b> controls whether students see right/wrong after locking in: <b>Hidden</b> until you reveal each one while leading, or <b>Released</b> for every activity at once.</p>
         ${live ? `<div class="feedback info">Leading now: <b>${esc((LESSONS.find(l => l.id === live.lessonId) || {}).title || '')}</b>
           <a class="btn small-btn" href="${link('lead.html', { c: cid, l: live.lessonId })}">Open lead view</a> <button class="small warn" id="stopLead">Stop leading</button></div>` : ''}
-        <table class="prog"><tr><th>#</th><th>Mission</th><th>Availability</th><th></th></tr>
+        <table class="prog"><tr><th>#</th><th>Mission</th><th>Availability</th><th>Answers</th><th></th></tr>
         ${LESSONS.map(l => { const st = lessonState(states[l.id]); return `<tr><td>${l.n}</td><td>${l.icon} ${esc(l.title)}</td><td><select data-lesson="${l.id}">
           ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-          <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
+          <td>${l.ready && st !== 'locked' ? answersMenu(l.id) : ''}</td>
+          <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st !== 'locked' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
             ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>
-              · <a class="small" href="${link('notes.html', { l: l.id, c: cid })}" title="Blank notes framework to copy into OneNote or download">Notes</a>` : ''}</td></tr>`; }).join('')}</table>
+              ${l.noNotes ? '' : `· <a class="small" href="${link('notes.html', { l: l.id, c: cid })}" title="Blank notes framework to copy into OneNote or download">Notes</a>`}` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
     <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
@@ -241,6 +262,18 @@ function openClass(cid, classTab = 'overview') {
       const upd = { ['lessons/' + s.dataset.lesson]: s.value };
       if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;
       backend.update('classes/' + cid, upd);
+    });
+    app.querySelectorAll('[data-answers]').forEach(s => s.onchange = async () => {
+      const lid = s.dataset.answers;
+      s.disabled = true;
+      try {
+        if (s.value === 'hidden') await backend.remove(`classes/${cid}/reveals/${lid}`);
+        else {
+          const keys = (await backend.get('lessonKeys/' + lid)) || {};
+          if (!Object.keys(keys).length) throw new Error('no keys');
+          await backend.update(`classes/${cid}/reveals/${lid}`, keys);
+        }
+      } catch (e) { console.error(e); alertBox("The answers couldn't be changed. Check your connection and try again."); render(); }
     });
     app.querySelectorAll('[data-lead]').forEach(b => b.onclick = async () => {
       if (live) await stopLeading(cid, live, members);

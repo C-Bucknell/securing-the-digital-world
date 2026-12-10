@@ -229,3 +229,48 @@ test('the class teacher can delete their whole class, in the order the class pag
     'studentClasses/s2/c1', 'joinCodes/ABC234', 'teacherClasses/tA/c1', 'classes/c1']) await assertSucceeds(remove(ref(tA(), p)));
   await assertFails(remove(ref(tB(), 'classes/c2/name')));
 });
+
+// ---------------------------------------------------------------- teacher-led only lessons and released answers
+test('students can answer in a "teacher-led only" lesson, and not in a locked one', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'classes/c1/lessons/P05'), 'led'));
+  await assertSucceeds(set(ref(stu(2), 'responses/c1/P05/s2/qc-wpan'), answer(1, true)));
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'classes/c1/lessons/P05'), 'locked'));
+  await assertFails(set(ref(stu(2), 'responses/c1/P05/s2/qc-ack'), answer(1)));
+});
+test('the class teacher can release and hide all answers for a lesson; students cannot', async () => {
+  await assertSucceeds(update(ref(tA(), 'classes/c1/reveals/P05'), { 'qc-wpan': 1, 'qc-ack': 1 }));
+  await assertFails(update(ref(stu(2), 'classes/c1/reveals/P05'), { 'qc-wpan': 2 }));
+  await assertSucceeds(remove(ref(tA(), 'classes/c1/reveals/P05')));
+  await assertFails(remove(ref(tB(), 'classes/c1/reveals/P05')));
+});
+
+// ---------------------------------------------------------------- Phish or Legit (polGames / polPlayers)
+const polGame = (t, status = 'lobby') => ({ teacher: t, status, count: 20, showBoard: false, createdAt: 1, classId: 'c1' });
+test('active teachers and admins can create Phish or Legit games; students and pending teachers cannot', async () => {
+  await assertSucceeds(set(ref(tA(), 'polGames/WXYZ'), polGame('tA')));
+  await assertSucceeds(set(ref(admin(), 'polGames/WXYA'), polGame('admin1')));
+  await assertFails(set(ref(stu(2), 'polGames/WXYB'), polGame('s2')));
+  await assertFails(set(ref(tPend(), 'polGames/WXYC'), polGame('tPend')));
+  await assertFails(set(ref(tA(), 'polGames/WXYD'), polGame('tB')));            // must be the creator
+  await assertFails(set(ref(tA(), 'polGames/WXYE'), { ...polGame('tA'), count: 500 }));
+  await assertFails(set(ref(tA(), 'polGames/bad1'), polGame('tA')));             // code must be 4 capital letters
+});
+test('only the game\'s teacher can change or delete a Phish or Legit game', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'polGames/WXYZ'), polGame('tA')));
+  await assertSucceeds(update(ref(tA(), 'polGames/WXYZ'), { status: 'open' }));
+  await assertFails(update(ref(tB(), 'polGames/WXYZ'), { status: 'closed' }));
+  await assertFails(update(ref(stu(2), 'polGames/WXYZ'), { status: 'closed' }));
+  await assertSucceeds(remove(ref(tA(), 'polGames/WXYZ')));
+});
+test('students play as themselves only, and not after the game is closed', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'polGames/WXYZ'), polGame('tA', 'open')));
+  const p = { name: 'Agent2', joinedAt: 1, items: [1, 2, 3], answers: {}, startedAt: 0, finishedAt: 0 };
+  await assertSucceeds(set(ref(stu(2), 'polPlayers/WXYZ/s2'), p));
+  await assertSucceeds(update(ref(stu(2), 'polPlayers/WXYZ/s2'), { 'answers/0': { v: 'phish', flags: ['UNS'], note: 'out of the blue', t: 2 } }));
+  await assertFails(set(ref(stu(2), 'polPlayers/WXYZ/s3'), p));
+  await assertFails(update(ref(stu(2), 'polPlayers/WXYZ/s2'), { name: 'x'.repeat(30) }));
+  await assertFails(set(ref(stu(2), 'polPlayers/NONE/s2'), p));                  // no such game
+  await assertSucceeds(remove(ref(tA(), 'polPlayers/WXYZ/s2')));                 // teacher can remove a player
+  await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'polGames/WXYZ'), { status: 'closed' }));
+  await assertFails(set(ref(stu(2), 'polPlayers/WXYZ/s2'), p));
+});
