@@ -153,3 +153,4 @@ header.bar button.light { color: #fff; border-color: #2b4a6b; }
 .mission.done .m-state { background: #e5f4e4; color: var(--green); }
 .mission.locked { opacity: .55; }
 .mission:disabled { cursor: not-allowed; }
+.btn.small-btn { padding: 5px 10px; font-size: 14px; }

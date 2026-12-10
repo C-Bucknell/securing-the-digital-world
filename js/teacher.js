@@ -1,7 +1,7 @@
 import { backend, DEMO, friendlyLogin } from './backend.js';
 import { esc, makeJoinCode, fmtDate, toCSV, download, loadAccess, showDemoBanner, link } from './ui.js';
 import { LESSONS, LESSON_STATES, lessonState } from './lessons.js';
-import { UNIT_NAME, REQUEST_EMAIL_TO } from './config.js';
+import { UNIT_NAME, REQUEST_EMAIL_TO, PRIMARY_OWNER } from './config.js';
 
 const app = document.getElementById('app');
 const who = document.getElementById('who');
@@ -179,11 +179,13 @@ function openClass(cid) {
       </div>
       <div class="col card"><h2>Lessons</h2>
         <p class="muted small">Open a lesson to make it available. Any open lesson can be led by you (students' screens follow yours) or done self-paced by students who missed it or when you're away.</p>
-        ${live ? `<div class="feedback info">Leading now: <b>${esc((LESSONS.find(l => l.id === live.lessonId) || {}).title || '')}</b> <button class="small warn" id="stopLead">Stop leading</button></div>` : ''}
+        ${live ? `<div class="feedback info">Leading now: <b>${esc((LESSONS.find(l => l.id === live.lessonId) || {}).title || '')}</b>
+          <a class="btn small-btn" href="${link('lead.html', { c: cid, l: live.lessonId })}">Open lead view</a> <button class="small warn" id="stopLead">Stop leading</button></div>` : ''}
         <table class="prog"><tr><th>#</th><th>Mission</th><th>Availability</th><th></th></tr>
         ${LESSONS.map(l => { const st = lessonState(states[l.id]); return `<tr><td>${l.n}</td><td>${l.icon} ${esc(l.title)}</td><td><select data-lesson="${l.id}">
           ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-          <td>${st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}</td></tr>`; }).join('')}</table>
+          <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
+            ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
     <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
@@ -200,8 +202,10 @@ function openClass(cid) {
       if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;
       backend.update('classes/' + cid, upd);
     });
-    app.querySelectorAll('[data-lead]').forEach(b => b.onclick = () =>
-      backend.update('classes/' + cid, { live: { lessonId: b.dataset.lead, screen: 0, startedAt: backend.now(), by: user.uid } }));
+    app.querySelectorAll('[data-lead]').forEach(b => b.onclick = async () => {
+      await backend.update('classes/' + cid, { live: { lessonId: b.dataset.lead, screen: 0, startedAt: backend.now(), by: user.uid } });
+      location.href = link('lead.html', { c: cid, l: b.dataset.lead });
+    });
     if ($('#stopLead')) $('#stopLead').onclick = () => backend.update('classes/' + cid, { live: null });
     app.querySelectorAll('[data-remove]').forEach(b => confirmButton(b, 'Confirm remove', async () => {
       await backend.remove(`studentClasses/${b.dataset.remove}/${cid}`);
@@ -219,7 +223,7 @@ function openClass(cid) {
 /* ---------------- administration ---------------- */
 function renderAdmin() {
   const body = $('#body');
-  let schools = {}, teachers = {};
+  let schools = {}, teachers = {}, owners = {}, admins = {};
   const render = () => {
     const pending = Object.entries(teachers).filter(([, t]) => t.status === 'pending');
     const active = Object.entries(teachers).filter(([, t]) => t.status === 'active');
@@ -239,7 +243,23 @@ function renderAdmin() {
       ${active.length ? `<table class="prog"><tr><th>Name</th><th>Email</th><th>School</th><th></th></tr>
         ${active.map(([uid, t]) => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td><select data-school="${uid}" data-active="1">${schoolOpts(t.schoolId)}</select></td>
           <td><button class="small ghost" data-deactivate="${uid}">Switch off</button></td></tr>`).join('')}</table>` : '<p class="muted">None yet.</p>'}
-      <p class="muted small">Owners and admins are managed on the Encrypt & Ambush admin page (same accounts).</p>`;
+      <h2 style="margin-top:22px">Owners and admins</h2>
+      <p class="muted">Admins approve teachers and see every class. Owners can also add and remove admins and owners.
+        These are the same accounts as Encrypt &amp; Ambush, so changes here apply to both.</p>
+      ${roleTable()}
+      ${access.isAdmin ? `<div class="row" style="gap:10px;max-width:640px;margin-top:8px">
+        <select id="roleWho" class="col"><option value="">Choose an active teacher…</option>${active.filter(([uid]) => !owners[uid] && !admins[uid] && uid !== PRIMARY_OWNER)
+          .map(([uid, t]) => `<option value="${uid}">${esc(t.name)} (${esc(t.email || '')})</option>`).join('')}</select>
+        <button class="small" id="addAdmin">Make admin</button>${access.isOwner ? '<button class="small secondary" id="addOwner">Make owner</button>' : ''}</div>
+        <p class="muted small">Only active teachers can be added. Approve their teacher request first.</p>` : ''}`;
+    const addRole = kind => async () => {
+      const uid = $('#roleWho').value; if (!uid) return;
+      const t = teachers[uid] || {};
+      await backend.set(`roles/${kind}/${uid}`, { name: t.name || '', email: t.email || '', addedBy: user.uid, addedAt: backend.now() });
+    };
+    if ($('#addAdmin')) $('#addAdmin').onclick = addRole('admins');
+    if ($('#addOwner')) $('#addOwner').onclick = addRole('owners');
+    body.querySelectorAll('[data-unrole]').forEach(b => confirmButton(b, 'Confirm remove', () => backend.remove(`roles/${b.dataset.unrole}`)));
     $('#addSchool').onclick = async () => {
       const name = $('#sname').value.trim();
       if (name.length >= 2) await backend.push('schools', { name, createdAt: backend.now(), createdBy: user.uid });
@@ -255,8 +275,20 @@ function renderAdmin() {
     body.querySelectorAll('[data-deactivate]').forEach(b => confirmButton(b, 'Confirm', () =>
       backend.update('teachers/' + b.dataset.deactivate, { status: 'deactivated', decidedBy: user.uid, decidedAt: backend.now() })));
   };
+  const roleTable = () => {
+    const nameOf = (uid, r) => esc((teachers[uid] && teachers[uid].name) || (r && r.name) || uid);
+    const rows = [[PRIMARY_OWNER, 'Primary owner', null]]
+      .concat(Object.entries(owners).filter(([uid]) => uid !== PRIMARY_OWNER).map(([uid, r]) => [uid, 'Owner', 'owners/' + uid, r]))
+      .concat(Object.entries(admins).map(([uid, r]) => [uid, 'Admin', 'admins/' + uid, r]));
+    return `<table class="prog"><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr>${rows.map(([uid, role, path, r]) => `<tr>
+      <td>${uid === PRIMARY_OWNER && !teachers[uid] ? 'Platform owner' : nameOf(uid, r)}</td><td>${esc((teachers[uid] && teachers[uid].email) || (r && r.email) || '')}</td><td>${role}</td>
+      <td>${path && access.isOwner && uid !== user.uid ? `<button class="small ghost" data-unrole="${path}">Remove</button>` : ''}</td></tr>`).join('')}</table>
+      ${access.isOwner ? '' : '<p class="muted small">Only owners can remove an admin or owner.</p>'}`;
+  };
   unsub.push(backend.on('schools', s => { schools = s || {}; render(); }));
   unsub.push(backend.on('teachers', t => { teachers = t || {}; render(); }));
+  unsub.push(backend.on('roles/owners', o => { owners = o || {}; render(); }));
+  unsub.push(backend.on('roles/admins', a => { admins = a || {}; render(); }));
 }
 
 start();

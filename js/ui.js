@@ -54,7 +54,10 @@ export function showDemoBanner() {
   if (DEMO) document.getElementById('demo')?.classList.remove('hidden');
 }
 
-// Keep ?demo on links between pages.
-export function link(page) {
-  return page + (DEMO ? '?demo' : '');
+// Keep ?demo on links between pages. link('lesson.html', { c: id, l: 'P05' })
+export function link(page, params = {}) {
+  const qs = new URLSearchParams(params);
+  if (DEMO) qs.set('demo', '');
+  const s = qs.toString().replace(/demo=(&|$)/, 'demo$1');
+  return page + (s ? '?' + s : '');
 }

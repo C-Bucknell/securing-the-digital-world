@@ -56,6 +56,13 @@ class LocalBackend {
   async init() {
     const saved = sessionStorage.getItem('sdw-demo-user');
     this.user = saved ? JSON.parse(saved) : null;
+    // Demo answer keys come from the local keys/ folder (never published), when it is there.
+    if (!this.read().lessonKeys) {
+      try {
+        const r = await fetch(new URL('../keys/lesson-keys.json', import.meta.url));
+        if (r.ok) { const t = this.read(); t.lessonKeys = await r.json(); this.write(t); }
+      } catch { /* no keys: teachers see "answer key not loaded" */ }
+    }
     // Demo bootstrap: the first account called owner@demo is the primary owner.
     return this.user;
   }
@@ -69,6 +76,7 @@ class LocalBackend {
   async remove(path) { await this.set(path, null); }
   on(path, cb) { const l = { path, cb }; this.listeners.add(l); cb(clone(getAt(this.read(), path))); return () => this.listeners.delete(l); }
   now() { return Date.now(); }
+  removeOnDisconnect() { /* demo: presence ages out by its timestamp instead */ }
 
   uidFor(email) {
     let h = 0; for (const c of email) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
@@ -160,6 +168,7 @@ class FirebaseBackend {
   async remove(path) { await this.d.remove(this.r(path)); }
   on(path, cb) { return this.d.onValue(this.r(path), s => cb(s.exists() ? s.val() : null), () => cb(null)); }
   now() { return Date.now() + (this.offset || 0); }
+  removeOnDisconnect(path) { return this.d.onDisconnect(this.r(path)).remove(); }
 }
 
 export const backend = DEMO ? new LocalBackend() : new FirebaseBackend();

@@ -1,0 +1,165 @@
+// Securing the Digital World – rules tests for Phase 2 paths: lesson answer keys, responses,
+// presence, progress, and Packet Puzzle Live (ppGames, ppGroups, ppTraffic).
+// Runs against the Realtime Database emulator only. Run with: npm test
+import { test, before, after, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { ref, get, set, update, remove, push } from 'firebase/database';
+
+let env;
+const ms = (email) => ({ email, firebase: { sign_in_provider: 'microsoft.com' } });
+const AN = { firebase: { sign_in_provider: 'anonymous' } };
+const db = (uid, tok) => (uid ? env.authenticatedContext(uid, tok).database() : env.unauthenticatedContext().database());
+const admin = () => db('admin1', ms('admin@school.edu.au'));
+const tA = () => db('tA', ms('ta@a.edu.au'));
+const tB = () => db('tB', ms('tb@b.edu.au'));
+const tPend = () => db('tPend', ms('tp@a.edu.au'));
+const stu = (n) => db('s' + n, ms(`s${n}@a.edu.au`));
+const anon = () => db('anon1', AN);
+const answer = (v, locked = false) => ({ v: JSON.stringify(v), locked, at: 1 });
+const member = (n) => ({ email: `s${n}@a.edu.au`, alias: 'Agent' + n, joinCode: 'ABC234', joinedAt: 1 });
+const cls = (t, s, lessons) => ({ name: '8A', schoolId: s, teacherUid: t, joinCode: 'ABC234', open: true, lessons });
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-sdw-p2',
+    database: { rules: readFileSync(process.env.RULES_FILE || new URL('../database.rules.json', import.meta.url), 'utf8'), host: '127.0.0.1', port: 9000 },
+  });
+});
+after(async () => { await env.cleanup(); });
+beforeEach(async () => {
+  await env.clearDatabase();
+  await env.withSecurityRulesDisabled(async (c) => {
+    await set(ref(c.database()), {
+      roles: { admins: { admin1: { name: 'A1' } } },
+      schools: { sA: { name: 'A' }, sB: { name: 'B' } },
+      teachers: { tA: { status: 'active', schoolId: 'sA' }, tB: { status: 'active', schoolId: 'sB' }, tPend: { status: 'pending', schoolId: 'sA' } },
+      classes: { c1: cls('tA', 'sA', { P01: 'locked', P05: 'open' }), c2: cls('tB', 'sB', { P05: 'open' }) },
+      members: { c1: { s2: member(2), s3: member(3) } },
+      lessonKeys: { P05: { 'qc-wpan': 1 } },
+      responses: { c1: { P05: { s3: { 'qc-wpan': answer(0, true) } } } },
+      ppGames: { ABCD: { teacher: 'tA', status: 'lobby' } },
+    });
+  });
+});
+
+// ---------------------------------------------------------------- answer keys
+test('active teachers and admins can read answer keys; students, pending teachers and guests cannot', async () => {
+  await assertSucceeds(get(ref(tA(), 'lessonKeys/P05')));
+  await assertSucceeds(get(ref(admin(), 'lessonKeys/P05')));
+  await assertFails(get(ref(stu(2), 'lessonKeys/P05')));
+  await assertFails(get(ref(tPend(), 'lessonKeys/P05')));
+  await assertFails(get(ref(anon(), 'lessonKeys/P05')));
+  await assertFails(get(ref(db(null), 'lessonKeys/P05')));
+});
+test('only admins can change answer keys', async () => {
+  await assertSucceeds(set(ref(admin(), 'lessonKeys/P05/qc-ack'), 1));
+  await assertFails(set(ref(tA(), 'lessonKeys/P05/qc-ack'), 2));
+  await assertFails(set(ref(stu(2), 'lessonKeys/P05/qc-ack'), 2));
+});
+
+// ---------------------------------------------------------------- responses
+test('a member can save an answer in an open lesson', async () => {
+  await assertSucceeds(set(ref(stu(2), 'responses/c1/P05/s2/qc-wpan'), answer(1)));
+  await assertSucceeds(set(ref(stu(2), 'responses/c1/P05/s2/qc-wpan'), answer(1, true)));
+});
+test('a member cannot answer in a locked lesson', async () => {
+  await assertFails(set(ref(stu(2), 'responses/c1/P01/s2/x'), answer(1)));
+});
+test('a locked-in answer cannot be changed or deleted by the student', async () => {
+  await assertFails(set(ref(stu(3), 'responses/c1/P05/s3/qc-wpan'), answer(1, true)));
+  await assertFails(remove(ref(stu(3), 'responses/c1/P05/s3/qc-wpan')));
+});
+test('a student cannot answer for a classmate or in a class they are not in', async () => {
+  await assertFails(set(ref(stu(2), 'responses/c1/P05/s3/qc-ack'), answer(1)));
+  await assertFails(set(ref(stu(2), 'responses/c2/P05/s2/qc-ack'), answer(1)));
+  await assertFails(set(ref(stu(9), 'responses/c1/P05/s9/qc-ack'), answer(1)));
+});
+test('answers must be the right shape and size', async () => {
+  await assertFails(set(ref(stu(2), 'responses/c1/P05/s2/a'), { v: 'x'.repeat(2001), locked: false, at: 1 }));
+  await assertFails(set(ref(stu(2), 'responses/c1/P05/s2/a'), { v: '1', at: 1 }));
+  await assertFails(set(ref(stu(2), 'responses/c1/P05/s2/a'), { ...answer(1), name: 'extra' }));
+});
+test('a student reads only their own answers; the class teacher and admins read the class', async () => {
+  await assertSucceeds(get(ref(stu(3), 'responses/c1/P05/s3')));
+  await assertFails(get(ref(stu(2), 'responses/c1/P05/s3')));
+  await assertFails(get(ref(stu(2), 'responses/c1')));
+  await assertSucceeds(get(ref(tA(), 'responses/c1')));
+  await assertFails(get(ref(tB(), 'responses/c1')));
+  await assertSucceeds(get(ref(admin(), 'responses/c1')));
+});
+test('the class teacher can clear an answer so a student can try again', async () => {
+  await assertSucceeds(remove(ref(tA(), 'responses/c1/P05/s3/qc-wpan')));
+  await assertFails(remove(ref(tB(), 'responses/c1/P05/s3')));
+});
+
+// ---------------------------------------------------------------- presence
+test('a member can write and remove only their own presence', async () => {
+  const p = { lessonId: 'P05', screen: 3, mode: 'live', at: 1 };
+  await assertSucceeds(set(ref(stu(2), 'presence/c1/s2'), p));
+  await assertSucceeds(remove(ref(stu(2), 'presence/c1/s2')));
+  await assertFails(set(ref(stu(2), 'presence/c1/s3'), p));
+  await assertFails(set(ref(stu(9), 'presence/c1/s9'), p));
+  await assertFails(set(ref(stu(2), 'presence/c1/s2'), { ...p, mode: 'hacking' }));
+});
+test('only the class teacher and admins see who is connected', async () => {
+  await assertSucceeds(get(ref(tA(), 'presence/c1')));
+  await assertSucceeds(get(ref(admin(), 'presence/c1')));
+  await assertFails(get(ref(tB(), 'presence/c1')));
+  await assertFails(get(ref(stu(2), 'presence/c1')));
+});
+
+// ---------------------------------------------------------------- progress
+test('a member records their own lesson progress, as the player does', async () => {
+  await assertSucceeds(update(ref(stu(2), 'progress/c1/s2/P05'), { screen: 4, mode: 'self', at: 1, 'seen/brief': true }));
+  await assertSucceeds(get(ref(stu(2), 'progress/c1/s2')));
+  await assertFails(get(ref(stu(2), 'progress/c1/s3')));
+  await assertFails(update(ref(stu(2), 'progress/c1/s3/P05'), { screen: 1 }));
+  await assertFails(update(ref(stu(2), 'progress/c1/s2/P05'), { score: 100 }));
+  await assertFails(update(ref(stu(2), 'progress/c1/s2/XYZ'), { screen: 1 }));
+});
+test('the class teacher reads class progress; other teachers cannot', async () => {
+  await assertSucceeds(get(ref(tA(), 'progress/c1')));
+  await assertFails(get(ref(tB(), 'progress/c1')));
+});
+
+// ---------------------------------------------------------------- live lesson control
+test('the class teacher controls the live screen and reveals answers; students cannot', async () => {
+  await assertSucceeds(update(ref(tA(), 'classes/c1/live'), { lessonId: 'P05', screen: 3, open: 3 }));
+  await assertSucceeds(set(ref(tA(), 'classes/c1/reveals/P05/qc-wpan'), 1));
+  await assertSucceeds(get(ref(stu(2), 'classes/c1/reveals/P05')));
+  await assertFails(update(ref(stu(2), 'classes/c1/live'), { screen: 9 }));
+  await assertFails(set(ref(stu(2), 'classes/c1/reveals/P05/qc-ack'), 1));
+});
+
+// ---------------------------------------------------------------- Packet Puzzle Live
+test('an active teacher can create a Packet Puzzle game; students, pending teachers and guests cannot', async () => {
+  await assertSucceeds(set(ref(tA(), 'ppGames/WXYZ'), { teacher: 'tA', status: 'lobby', classId: 'c1' }));
+  await assertFails(set(ref(stu(2), 'ppGames/QRST'), { teacher: 's2', status: 'lobby' }));
+  await assertFails(set(ref(tPend(), 'ppGames/QRST'), { teacher: 'tPend', status: 'lobby' }));
+  await assertFails(set(ref(anon(), 'ppGames/QRST'), { teacher: 'anon1', status: 'lobby' }));
+  await assertFails(set(ref(tA(), 'ppGames/bad1'), { teacher: 'tA', status: 'lobby' }));
+});
+test('only the game teacher can change or end a game', async () => {
+  await assertSucceeds(update(ref(tA(), 'ppGames/ABCD'), { status: 'r1' }));
+  await assertFails(update(ref(tB(), 'ppGames/ABCD'), { status: 'ended' }));
+  await assertFails(update(ref(stu(2), 'ppGames/ABCD'), { status: 'ended' }));
+  await assertSucceeds(remove(ref(tA(), 'ppGames/ABCD')));
+});
+test('a signed-in student can join a game as their own group only', async () => {
+  await assertSucceeds(set(ref(stu(2), 'ppGroups/ABCD/s2'), { name: 'Falcon', idx: 0, joinedAt: 1 }));
+  await assertFails(set(ref(stu(2), 'ppGroups/ABCD/s3'), { name: 'Falcon', idx: 0, joinedAt: 1 }));
+  await assertFails(set(ref(stu(2), 'ppGroups/NONE/s2'), { name: 'Falcon', idx: 0, joinedAt: 1 }));
+  await assertFails(set(ref(stu(2), 'ppGroups/ABCD/s2'), { name: 'x'.repeat(21), idx: 0, joinedAt: 1 }));
+  await assertFails(set(ref(anon(), 'ppGroups/ABCD/anon1'), { name: 'Falcon', idx: 0, joinedAt: 1 }));
+});
+test('a group can send a short message once it has joined; it cannot pretend to be another group', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'ppGroups/ABCD/s2'), { name: 'Falcon' }));
+  await assertSucceeds(push(ref(stu(2), 'ppTraffic/ABCD'), { fromUid: 's2', text: 'HELLO', enc: false, ts: 1 }));
+  await assertFails(push(ref(stu(2), 'ppTraffic/ABCD'), { fromUid: 's3', text: 'HELLO', enc: false, ts: 1 }));
+  await assertFails(push(ref(stu(2), 'ppTraffic/ABCD'), { fromUid: 's2', text: 'x'.repeat(41), enc: false, ts: 1 }));
+  await assertFails(push(ref(stu(3), 'ppTraffic/ABCD'), { fromUid: 's3', text: 'HELLO', enc: false, ts: 1 }));
+});
+test('Packet Puzzle data does not touch the Encrypt & Ambush games path', async () => {
+  await assertFails(set(ref(tA(), 'games/ABCD/groups/s2'), { name: 'x' }));
+});

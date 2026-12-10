@@ -150,7 +150,7 @@ async function showAlias(code, msg = '') {
 function openClass(cid) {
   clearSubs();
   screen = 'class';
-  let cls = null, me = null;
+  let cls = null, me = null, progress = {};
   const render = () => {
     if (!cls || !me) {
       if (cls === undefined || me === undefined) { app.innerHTML = '<div class="card">This class is no longer available.</div>'; }
@@ -171,8 +171,9 @@ function openClass(cid) {
         ${LESSONS.map(l => {
           const st = lessonState(states[l.id]);
           const isLive = live && live.lessonId === l.id;
-          const label = st === 'locked' ? 'Locked' : isLive ? 'Live now – join your teacher' : 'Open – self-paced';
-          return `<button class="mission ${isLive ? 'live' : st}" data-id="${l.id}" ${st === 'locked' ? 'disabled' : ''}>
+          const done = progress[l.id] && progress[l.id].done;
+          const label = st === 'locked' ? 'Locked' : isLive ? 'Live now – join your teacher' : done ? 'Completed ✔' : l.ready ? 'Open – self-paced' : 'Open – coming soon';
+          return `<button class="mission ${isLive ? 'live' : done && st !== 'locked' ? 'done' : st}" data-id="${l.id}" ${st === 'locked' ? 'disabled' : ''}>
             <span class="m-num">${l.n}</span><span class="m-icon">${l.icon}</span>
             <span class="m-title">${esc(l.title)}</span><span class="m-state">${esc(label)}</span></button>`;
         }).join('')}
@@ -191,13 +192,15 @@ function openClass(cid) {
     };
     app.querySelectorAll('.mission:not([disabled])').forEach(b => b.onclick = () => {
       const l = LESSONS.find(x => x.id === b.dataset.id);
-      const how = live && live.lessonId === l.id ? 'following your teacher' : 'at your own pace';
+      if (l.ready) { location.href = link('lesson.html', { c: cid, l: l.id }); return; }
+      app.querySelector('#soon')?.remove();
       app.querySelector('.mission-map').insertAdjacentHTML('afterend',
-        `<div class="feedback info" id="soon">Mission ${l.n} – ${esc(l.title)} (${how}): the lesson player arrives in the next build.</div>`);
+        `<div class="feedback info" id="soon">Mission ${l.n} – ${esc(l.title)} isn't on the platform yet. Your teacher will run it in class.</div>`);
     });
   };
   unsub.push(backend.on('classes/' + cid, c => { cls = c || undefined; render(); }));
   unsub.push(backend.on(`members/${cid}/${user.uid}`, m => { me = m || undefined; render(); }));
+  unsub.push(backend.on(`progress/${cid}/${user.uid}`, p => { progress = p || {}; render(); }));
 }
 
 start();
