@@ -103,8 +103,8 @@ export default {
         <p>Each packet has a [[header]] (source address, destination address, packet number) and a [[payload]] – a small piece of the message.</p>
         <p>[[Routers]] forward packets towards their destination. Packets can take different routes and arrive out of order; the receiver uses the packet numbers to put them back together.</p>
         <p class="muted">Small pieces mean only a lost piece needs resending – and many messages can share the network at once.</p>
-        <figure class="diagram"><img src="assets/diagrams/packets-1-start.png" alt="Diagram: the sender has packets 1 to 4 ready to send through routers A to D" loading="lazy"></figure>
-        <figure class="diagram"><img src="assets/diagrams/packets-2-moving.png" alt="Diagram: packets 1 to 4 moving through the network on different routes, packet 4 ahead of packet 1" loading="lazy"></figure>`,
+        <figure class="diagram"><img src="assets/diagrams/packets-1-start.png" width="1200" height="470" alt="Diagram: the sender has packets 1 to 4 ready to send through routers A to D" loading="lazy"></figure>
+        <figure class="diagram"><img src="assets/diagrams/packets-2-moving.png" width="1200" height="470" alt="Diagram: packets 1 to 4 moving through the network on different routes, packet 4 ahead of packet 1" loading="lazy"></figure>`,
     },
     {
       id: 'sim-journey', type: 'sim', sim: 'packets', title: 'Packet journey',
@@ -121,8 +121,8 @@ export default {
           <div><h3>[[TCP]]</h3><p>Transmission Control Protocol</p></div>
           <div><h3>[[ACK]]</h3><p>Acknowledgement – "got it!"</p></div>
           <div><h3>[[Resend]]</h3><p>No ACK = send it again.</p></div></div>
-        <figure class="diagram"><img src="assets/diagrams/packets-3-dropped.png" alt="Diagram: busy router D drops packet 3 while packets 1, 2 and 4 reach the receiver" loading="lazy"></figure>
-        <figure class="diagram"><img src="assets/diagrams/packets-4-arrived.png" alt="Diagram: the receiver has packets 1, 2 and 4, sends ACKs for them, and the sender resends packet 3" loading="lazy"></figure>`,
+        <figure class="diagram"><img src="assets/diagrams/packets-3-dropped.png" width="1200" height="470" alt="Diagram: busy router D drops packet 3 while packets 1, 2 and 4 reach the receiver" loading="lazy"></figure>
+        <figure class="diagram"><img src="assets/diagrams/packets-4-arrived.png" width="1200" height="470" alt="Diagram: the receiver has packets 1, 2 and 4, sends ACKs for them, and the sender resends packet 3" loading="lazy"></figure>`,
     },
     {
       id: 'order-tcp', type: 'order', title: 'Put it in order', group: 'Pairs', minutes: 3,

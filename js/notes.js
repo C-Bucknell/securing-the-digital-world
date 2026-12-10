@@ -110,20 +110,11 @@ export function renderNotebook(el, lesson, opts) {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       status('Downloaded ✔ – open it in Word or Google Docs (or OneNote: Insert → File printout)');
     } else {
-      // Print from a hidden frame on this page (no pop-up to block). In the print window choose "Save as PDF" to get a PDF file.
-      status('Opening the print window…');
-      const f = document.createElement('iframe');
-      f.setAttribute('aria-hidden', 'true');
-      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-      document.body.appendChild(f);
-      f.onload = () => {
-        setTimeout(() => {
-          try { f.contentWindow.focus(); f.contentWindow.print(); status('In the print window, choose "Save as PDF" as the printer to get a PDF.'); }
-          catch { status("Printing didn't start – use Download Word file instead"); }
-          setTimeout(() => f.remove(), 120000);
-        }, 300);
-      };
-      f.srcdoc = fullDoc(name);
+      // Print from this page: everything except the notes is hidden while printing. (A hidden frame froze the browser,
+      // because images in an invisible frame never load.) In the print window choose "Save as PDF" to get a PDF.
+      status('Getting the pages ready…');
+      printNotes(exportHtml(), name).then(() => status('To get a PDF, choose "Save as PDF" as the printer.'))
+        .catch(() => status("Printing didn't start – use Download Word file instead"));
     }
   });
   return { exportHtml };
@@ -155,9 +146,46 @@ function exportLayout(html) {
   box.querySelectorAll('.muted').forEach(p => p.setAttribute('style', `${FONT};font-size:11pt;color:${C.grey};margin:3px 0`));
   box.querySelectorAll('figure').forEach(f => f.setAttribute('style', 'margin:8px 0'));
   box.querySelectorAll('figcaption').forEach(f => f.setAttribute('style', `${FONT};font-size:10pt;color:${C.grey}`));
-  box.querySelectorAll('img').forEach(img => { img.src = new URL(img.getAttribute('src'), location.href).href; img.setAttribute('width', '600'); img.removeAttribute('class'); });
+  // Word stretches an image that has only a width, so give it both, keeping the diagram's shape (width/height come from the lesson).
+  box.querySelectorAll('img').forEach(img => {
+    const w0 = +img.getAttribute('width') || 1200, h0 = +img.getAttribute('height') || 470;
+    const w = 600, h = Math.round(w * h0 / w0);
+    img.src = new URL(img.getAttribute('src'), location.href).href;
+    img.setAttribute('width', w); img.setAttribute('height', h);
+    img.setAttribute('style', `width:${w}px;height:${h}px`);
+    img.removeAttribute('class'); img.removeAttribute('loading');
+  });
   return `<div style="${FONT};margin:4px 0 10px">${box.innerHTML}</div>`;
 }
+async function printNotes(html, title) {
+  if (!document.getElementById('sdw-print-css')) {
+    const st = document.createElement('style'); st.id = 'sdw-print-css';
+    st.textContent = `.sdw-print { display: none; }
+      @media print { @page { size: A4; margin: 14mm; }
+        body.sdw-printing > *:not(.sdw-print) { display: none !important; }
+        body.sdw-printing { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+        body.sdw-printing .sdw-print { display: block; ${FONT}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .sdw-print table, .sdw-print figure, .sdw-print img { break-inside: avoid; } }`;
+    document.head.appendChild(st);
+  }
+  document.querySelectorAll('.sdw-print').forEach(x => x.remove());
+  const area = document.createElement('div');
+  area.className = 'sdw-print'; area.innerHTML = html;
+  document.body.appendChild(area);
+  // Wait (up to 5 s) for the diagrams so the printout isn't missing them.
+  await Promise.race([
+    Promise.all([...area.querySelectorAll('img')].map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; }))),
+    new Promise(r => setTimeout(r, 5000)),
+  ]);
+  const oldTitle = document.title; document.title = title; // becomes the PDF's file name
+  document.body.classList.add('sdw-printing');
+  const done = () => { document.body.classList.remove('sdw-printing'); area.remove(); document.title = oldTitle; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  // Some browsers return from print() straight away; afterprint tidies up, and this is a fallback.
+  setTimeout(() => { if (document.body.classList.contains('sdw-printing')) done(); }, 60000);
+}
+
 function htmlToText(html) {
   const d = document.createElement('div'); d.innerHTML = html.replace(/<br>/g, '\n'); return d.innerText;
 }
