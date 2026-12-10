@@ -1,0 +1,262 @@
+import { backend, DEMO, friendlyLogin } from './backend.js';
+import { esc, makeJoinCode, fmtDate, toCSV, download, loadAccess, showDemoBanner, link } from './ui.js';
+import { LESSONS, LESSON_STATES, lessonState } from './lessons.js';
+import { UNIT_NAME, REQUEST_EMAIL_TO } from './config.js';
+
+const app = document.getElementById('app');
+const who = document.getElementById('who');
+const $ = s => app.querySelector(s);
+let user = null, access = null, unsub = [], tab = 'classes', screen = '';
+
+showDemoBanner();
+const clearSubs = () => { unsub.forEach(u => u()); unsub = []; };
+
+// Two-click confirm without browser dialogs.
+function confirmButton(btn, label, action) {
+  btn.onclick = () => {
+    if (btn.dataset.armed) return action();
+    btn.dataset.armed = '1'; const old = btn.textContent; btn.textContent = label; btn.classList.add('warn');
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; btn.classList.remove('warn'); } }, 4000);
+  };
+}
+
+async function start() {
+  user = await backend.init();
+  backend.onAuth(u => { const changed = (u && u.uid) !== (user && user.uid); user = u; if (changed || !screen) route(); });
+  route();
+}
+
+async function route() {
+  clearSubs();
+  if (!user) { who.innerHTML = ''; return showSignIn(); }
+  who.innerHTML = `<span>${esc(user.email)}</span> <button class="small ghost light" id="signout">Sign out</button>`;
+  document.getElementById('signout').onclick = () => backend.signOut();
+  access = await loadAccess(user);
+  if (access.isTeacher) return showHome();
+  if (!access.teacher) return showRequest();
+  showPending();
+}
+
+function showSignIn(msg = '') {
+  screen = 'signin';
+  app.innerHTML = `<div class="card" style="max-width:520px;margin:30px auto">
+    <h2>Teacher sign-in</h2>
+    <p class="muted">Sign in with your school Microsoft account. New teachers request access, and an administrator approves it.</p>
+    ${DEMO ? `<label>Demo email</label><input id="demoEmail" type="text" placeholder="owner@demo is the platform owner">
+      <label>Demo name</label><input id="demoName" type="text" placeholder="e.g. Ms Smith">` : ''}
+    <button id="ms" class="ms-btn" style="width:100%;margin-top:12px"><span class="ms-logo"></span> Sign in with Microsoft</button>
+    ${msg ? `<div class="feedback bad">${esc(msg)}</div>` : ''}
+    <p class="muted small" style="margin-top:14px">Students sign in on the <a href="${link('index.html')}">student page</a>.</p></div>`;
+  $('#ms').onclick = async () => {
+    try { await backend.signInMicrosoft(DEMO ? $('#demoEmail').value : undefined, DEMO ? $('#demoName').value : undefined); }
+    catch (e) { showSignIn(e.message || 'Sign-in was cancelled.'); }
+  };
+}
+
+/* ---------------- access requests ---------------- */
+async function showRequest(msg = '') {
+  screen = 'request';
+  const schools = (await backend.get('schools')) || {};
+  app.innerHTML = `<div class="card" style="max-width:640px;margin:20px auto">
+    <h2>Request teacher access</h2>
+    <p class="muted">Signed in as <b>${esc(user.email)}</b>. An administrator checks every request.</p>
+    <label>Your name</label><input id="name" type="text" maxlength="80" value="${esc(user.displayName || '')}">
+    <label>School</label><select id="school"><option value="">Choose your school…</option>
+      ${Object.entries(schools).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, s]) => `<option value="${id}">${esc(s.name)}</option>`).join('')}
+      <option value="__other">My school isn't listed</option></select>
+    <div id="otherBox" class="hidden"><label>School name and suburb</label><input id="schoolText" type="text" maxlength="100"></div>
+    <label>Role / subjects</label><input id="role" type="text" maxlength="100" placeholder="e.g. Digital Technologies teacher">
+    <label>Year levels</label><input id="years" type="text" maxlength="40" placeholder="e.g. Year 8">
+    <label>How you plan to use it</label><textarea id="use" rows="2" maxlength="300"></textarea>
+    <button id="send" style="width:100%;margin-top:12px">Send request</button>
+    ${msg ? `<div class="feedback bad">${esc(msg)}</div>` : ''}</div>`;
+  $('#school').onchange = e => $('#otherBox').classList.toggle('hidden', e.target.value !== '__other');
+  $('#send').onclick = async () => {
+    const v = id => ($('#' + id).value || '').trim();
+    const sid = v('school');
+    const schoolName = sid === '__other' ? v('schoolText') : (schools[sid] && schools[sid].name) || '';
+    const req = { status: 'pending', name: v('name'), email: user.email, school: schoolName, role: v('role'), years: v('years'), use: v('use'), requestedAt: backend.now() };
+    if (sid && sid !== '__other') req.schoolId = sid;
+    if (!req.name || !schoolName || !req.role || !req.use) return showRequest('Fill in your name, school, role and how you plan to use it.');
+    try { await backend.set('teachers/' + user.uid, req); }
+    catch (e) { return showRequest('Could not send the request: ' + e.message); }
+    access.teacher = req; showPending(true);
+  };
+}
+
+function requestEmail(t) {
+  const body = ['Hi Chris,', '', `I would like teacher access to ${UNIT_NAME}.`, '',
+    'Name: ' + t.name, 'Email: ' + t.email, 'School: ' + t.school, 'Role: ' + t.role, 'Year levels: ' + (t.years || '-'),
+    'Planned use: ' + t.use, 'Account ID: ' + user.uid, '', 'Thanks'].join('\n');
+  return 'mailto:' + REQUEST_EMAIL_TO + '?subject=' + encodeURIComponent(`${UNIT_NAME} teacher access – ${t.name} (${t.school})`) + '&body=' + encodeURIComponent(body);
+}
+
+function showPending(justSent = false) {
+  screen = 'pending';
+  const t = access.teacher;
+  const msgs = { pending: 'Your request is waiting for approval.', rejected: 'Your request was not approved. Contact the platform owner if you think this is a mistake.', deactivated: 'Your teacher access has been switched off. Contact the platform owner.' };
+  app.innerHTML = `<div class="card" style="max-width:560px;margin:30px auto"><h2>${t.status === 'pending' ? 'Request sent' : 'No teacher access'}</h2>
+    <p>${esc(msgs[t.status] || msgs.pending)}</p>
+    ${t.status === 'pending' ? `<p class="muted">To speed it up, email the platform owner your request.</p><a class="btn" href="${requestEmail(t)}">Email my request</a>` : ''}
+    ${justSent ? '<div class="feedback ok">Saved.</div>' : ''}</div>`;
+  unsub.push(backend.on('teachers/' + user.uid, v => { if (v && v.status === 'active') route(); }));
+}
+
+/* ---------------- home ---------------- */
+function showHome() {
+  screen = 'home';
+  clearSubs();
+  app.innerHTML = `<div class="tabs">
+      <button class="tab ${tab === 'classes' ? 'on' : ''}" data-t="classes">My classes</button>
+      ${access.isAdmin ? `<button class="tab ${tab === 'admin' ? 'on' : ''}" data-t="admin">Administration</button>` : ''}
+    </div><div id="body" class="card"></div>`;
+  app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; showHome(); });
+  if (tab === 'admin' && access.isAdmin) renderAdmin(); else renderClasses();
+}
+
+async function renderClasses(msg = '') {
+  const body = $('#body');
+  const ids = Object.keys((await backend.get('teacherClasses/' + user.uid)) || {});
+  const classes = (await Promise.all(ids.map(async id => ({ id, c: await backend.get('classes/' + id) })))).filter(x => x.c && !x.c.archived);
+  const schools = access.isAdmin ? ((await backend.get('schools')) || {}) : null;
+  const mySchool = access.teacher && access.teacher.schoolId;
+  const yr = new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0);
+  body.innerHTML = `
+    <div class="row">
+      <div class="col" style="flex:2 1 420px"><h2>My classes</h2>
+        ${classes.length ? `<table class="prog"><tr><th>Class</th><th>Year / semester</th><th>Joining code</th><th></th></tr>
+          ${classes.map(({ id, c }) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.year)} · Sem ${esc(c.semester)}</td>
+            <td class="mono">${esc(c.joinCode)}</td><td><button class="small" data-open="${id}">Open</button></td></tr>`).join('')}</table>`
+          : '<p class="muted">No classes yet. Create one to get a joining code.</p>'}
+      </div>
+      <div class="col"><h2>Create a class</h2>
+        <label>Class name</label><input id="cname" type="text" maxlength="40" placeholder="e.g. 8DTEA">
+        <div class="row" style="gap:10px"><div class="col" style="flex:1 1 100px"><label>Year</label><input id="cyear" type="number" value="${yr}"></div>
+          <div class="col" style="flex:1 1 100px"><label>Semester</label><select id="csem"><option>1</option><option>2</option></select></div></div>
+        ${access.isAdmin ? `<label>School</label><select id="cschool">${Object.entries(schools).map(([id, s]) => `<option value="${id}" ${id === mySchool ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+          ${Object.keys(schools).length ? '' : '<p class="muted small">Add a school on the Administration tab first.</p>'}` : ''}
+        <button id="create" style="width:100%;margin-top:12px">Create class</button>
+        ${msg ? `<div class="feedback bad">${esc(msg)}</div>` : ''}
+      </div>
+    </div>`;
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openClass(b.dataset.open));
+  $('#create').onclick = async () => {
+    const name = $('#cname').value.trim();
+    const schoolId = access.isAdmin ? ($('#cschool') && $('#cschool').value) : mySchool;
+    if (!name) return renderClasses('Type a class name.');
+    if (!schoolId) return renderClasses('Your account has no school yet. Ask the platform owner to set it.');
+    let code, tries = 0;
+    do { code = makeJoinCode(); tries++; } while ((await backend.get('joinCodes/' + code)) && tries < 20);
+    const cid = await backend.push('classes', {
+      name, year: Number($('#cyear').value) || yr, semester: Number($('#csem').value) || 1, unit: 'sdw', unitName: UNIT_NAME,
+      schoolId, teacherUid: user.uid, teacherName: (access.teacher && access.teacher.name) || user.displayName || user.email,
+      joinCode: code, open: true, createdAt: backend.now(), lessons: { P01: 'locked' },
+    }).catch(e => { renderClasses('Could not create the class: ' + e.message); return null; });
+    if (!cid) return;
+    await backend.set('joinCodes/' + code, { classId: cid, schoolId });
+    await backend.set(`teacherClasses/${user.uid}/${cid}`, true);
+    openClass(cid);
+  };
+}
+
+/* ---------------- one class ---------------- */
+function openClass(cid) {
+  clearSubs();
+  screen = 'class';
+  let cls = null, members = {};
+  const render = () => {
+    if (!cls) return;
+    const states = cls.lessons || {};
+    const live = cls.live && cls.live.lessonId ? cls.live : null;
+    const rows = Object.entries(members).sort((a, b) => a[1].alias.localeCompare(b[1].alias));
+    const origin = location.href.replace(/teacher\.html.*$/, '');
+    app.innerHTML = `<button class="small ghost" id="back">← My classes</button>
+    <div class="row" style="margin-top:12px">
+      <div class="col card center" style="flex:0 0 320px"><div class="muted">${esc(cls.name)} · joining code</div>
+        <div class="big-code">${esc(cls.joinCode)}</div>
+        <div class="muted small" style="word-break:break-all">Students go to<br><b>${esc(origin)}</b></div>
+        <label class="check" style="justify-content:center"><input type="checkbox" id="open" ${cls.open ? 'checked' : ''}> Open for new students</label>
+      </div>
+      <div class="col card"><h2>Lessons</h2>
+        <p class="muted small">Open a lesson to make it available. Any open lesson can be led by you (students' screens follow yours) or done self-paced by students who missed it or when you're away.</p>
+        ${live ? `<div class="feedback info">Leading now: <b>${esc((LESSONS.find(l => l.id === live.lessonId) || {}).title || '')}</b> <button class="small warn" id="stopLead">Stop leading</button></div>` : ''}
+        <table class="prog"><tr><th>#</th><th>Mission</th><th>Availability</th><th></th></tr>
+        ${LESSONS.map(l => { const st = lessonState(states[l.id]); return `<tr><td>${l.n}</td><td>${l.icon} ${esc(l.title)}</td><td><select data-lesson="${l.id}">
+          ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+          <td>${st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}</td></tr>`; }).join('')}</table>
+      </div>
+    </div>
+    <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
+      <button class="small ghost" id="csv">⬇ Class list CSV</button></div>
+      ${rows.length ? `<table class="prog"><tr><th>Alias</th><th>Login</th><th>Sign-in</th><th>Joined</th><th></th></tr>
+        ${rows.map(([uid, m]) => `<tr><td><b>${esc(m.alias)}</b></td><td>${esc(friendlyLogin(m.email))}</td><td>${m.method === 'code' ? 'Class code' : 'Microsoft'}</td>
+          <td>${fmtDate(m.joinedAt)}</td><td><button class="small ghost" data-remove="${uid}">Remove</button></td></tr>`).join('')}</table>`
+        : `<p class="muted">No students yet. They join with code <b>${esc(cls.joinCode)}</b>.</p>`}
+    </div>`;
+    $('#back').onclick = () => { clearSubs(); showHome(); };
+    $('#open').onchange = e => backend.update('classes/' + cid, { open: e.target.checked });
+    app.querySelectorAll('[data-lesson]').forEach(s => s.onchange = () => {
+      const upd = { ['lessons/' + s.dataset.lesson]: s.value };
+      if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;
+      backend.update('classes/' + cid, upd);
+    });
+    app.querySelectorAll('[data-lead]').forEach(b => b.onclick = () =>
+      backend.update('classes/' + cid, { live: { lessonId: b.dataset.lead, screen: 0, startedAt: backend.now(), by: user.uid } }));
+    if ($('#stopLead')) $('#stopLead').onclick = () => backend.update('classes/' + cid, { live: null });
+    app.querySelectorAll('[data-remove]').forEach(b => confirmButton(b, 'Confirm remove', async () => {
+      await backend.remove(`studentClasses/${b.dataset.remove}/${cid}`);
+      await backend.remove(`members/${cid}/${b.dataset.remove}`);
+    }));
+    $('#csv').onclick = () => download(`${cls.name} - ${cls.year} S${cls.semester} - class list.csv`, toCSV([
+      ['Alias', 'Email / login', 'Sign-in', 'Class', 'Class code', 'Year', 'Semester', 'Joined'],
+      ...rows.map(([, m]) => [m.alias, m.email, m.method, cls.name, cls.joinCode, cls.year, cls.semester, new Date(m.joinedAt).toISOString().slice(0, 10)]),
+    ]));
+  };
+  unsub.push(backend.on('classes/' + cid, c => { cls = c; render(); }));
+  unsub.push(backend.on('members/' + cid, m => { members = m || {}; render(); }));
+}
+
+/* ---------------- administration ---------------- */
+function renderAdmin() {
+  const body = $('#body');
+  let schools = {}, teachers = {};
+  const render = () => {
+    const pending = Object.entries(teachers).filter(([, t]) => t.status === 'pending');
+    const active = Object.entries(teachers).filter(([, t]) => t.status === 'active');
+    const schoolOpts = sel => `<option value="">No school</option>` + Object.entries(schools).map(([id, s]) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+    body.innerHTML = `
+      <h2>Schools</h2>
+      <p class="muted">Each school's classes and student data are kept separate.</p>
+      <ul>${Object.values(schools).map(s => `<li>${esc(s.name)}</li>`).join('') || '<li class="muted">No schools yet.</li>'}</ul>
+      <div class="row" style="gap:10px;max-width:560px"><input id="sname" type="text" maxlength="100" placeholder="School name and suburb" class="col"><button id="addSchool">Add school</button></div>
+      <h2 style="margin-top:22px">Teacher requests (${pending.length})</h2>
+      ${pending.length ? `<table class="prog"><tr><th>Name</th><th>Email</th><th>School (as typed)</th><th>Use</th><th>Assign school</th><th></th></tr>
+        ${pending.map(([uid, t]) => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td>${esc(t.school)}</td><td class="small">${esc(t.use)}</td>
+          <td><select data-school="${uid}">${schoolOpts(t.schoolId)}</select></td>
+          <td><button class="small" data-approve="${uid}">Approve</button> <button class="small ghost" data-reject="${uid}">Reject</button></td></tr>`).join('')}</table>`
+        : '<p class="muted">No requests waiting.</p>'}
+      <h2 style="margin-top:22px">Active teachers (${active.length})</h2>
+      ${active.length ? `<table class="prog"><tr><th>Name</th><th>Email</th><th>School</th><th></th></tr>
+        ${active.map(([uid, t]) => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td><select data-school="${uid}" data-active="1">${schoolOpts(t.schoolId)}</select></td>
+          <td><button class="small ghost" data-deactivate="${uid}">Switch off</button></td></tr>`).join('')}</table>` : '<p class="muted">None yet.</p>'}
+      <p class="muted small">Owners and admins are managed on the Encrypt & Ambush admin page (same accounts).</p>`;
+    $('#addSchool').onclick = async () => {
+      const name = $('#sname').value.trim();
+      if (name.length >= 2) await backend.push('schools', { name, createdAt: backend.now(), createdBy: user.uid });
+    };
+    body.querySelectorAll('select[data-active]').forEach(s => s.onchange = () => backend.update('teachers/' + s.dataset.school, { schoolId: s.value || null }));
+    body.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => {
+      const sid = body.querySelector(`select[data-school="${b.dataset.approve}"]`).value;
+      if (!sid) { b.textContent = 'Choose a school first'; return; }
+      backend.update('teachers/' + b.dataset.approve, { status: 'active', schoolId: sid, decidedBy: user.uid, decidedAt: backend.now() });
+    });
+    body.querySelectorAll('[data-reject]').forEach(b => confirmButton(b, 'Confirm reject', () =>
+      backend.update('teachers/' + b.dataset.reject, { status: 'rejected', decidedBy: user.uid, decidedAt: backend.now() })));
+    body.querySelectorAll('[data-deactivate]').forEach(b => confirmButton(b, 'Confirm', () =>
+      backend.update('teachers/' + b.dataset.deactivate, { status: 'deactivated', decidedBy: user.uid, decidedAt: backend.now() })));
+  };
+  unsub.push(backend.on('schools', s => { schools = s || {}; render(); }));
+  unsub.push(backend.on('teachers', t => { teachers = t || {}; render(); }));
+}
+
+start();
