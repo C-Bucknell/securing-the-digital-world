@@ -185,3 +185,23 @@ test('the class teacher and admins can read class notes; other teachers cannot',
   await assertSucceeds(get(ref(admin(), 'notes/c1')));
   await assertFails(get(ref(tB(), 'notes/c1')));
 });
+
+// ---------------------------------------------------------------- attendance
+test('the class teacher records and changes attendance; students and other teachers cannot', async () => {
+  await assertSucceeds(set(ref(tA(), 'attendance/c1/sess1'), { lessonId: 'P05', startedAt: 1, by: 'tA' }));
+  await assertSucceeds(set(ref(tA(), 'attendance/c1/sess1/marks/s2'), { s: 'present', at: 2, auto: true }));
+  await assertSucceeds(set(ref(tA(), 'attendance/c1/sess1/marks/s2'), { s: 'late', at: 3, auto: false }));
+  await assertSucceeds(update(ref(tA(), 'attendance/c1/sess1'), { endedAt: 4, 'marks/s3': { s: 'absent', at: 4, auto: true } }));
+  await assertSucceeds(get(ref(tA(), 'attendance/c1')));
+  await assertSucceeds(get(ref(admin(), 'attendance/c1')));
+  await assertFails(get(ref(tB(), 'attendance/c1')));
+  await assertFails(get(ref(stu(2), 'attendance/c1')));
+  await assertFails(set(ref(stu(2), 'attendance/c1/sess1/marks/s2'), { s: 'present', at: 5 }));
+  await assertFails(set(ref(tB(), 'attendance/c1/sess2'), { lessonId: 'P05', startedAt: 1 }));
+});
+test('attendance marks must be present, late or absent', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'attendance/c1/sess1'), { lessonId: 'P05', startedAt: 1 }));
+  await assertFails(set(ref(tA(), 'attendance/c1/sess1/marks/s2'), { s: 'wagging', at: 1 }));
+  await assertFails(set(ref(tA(), 'attendance/c1/sess1/marks/s2'), { s: 'present' }));
+  await assertFails(set(ref(tA(), 'attendance/c1/sess9'), { lessonId: 'P05' }));
+});

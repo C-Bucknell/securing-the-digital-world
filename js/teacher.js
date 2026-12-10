@@ -2,6 +2,8 @@ import { backend, DEMO, friendlyLogin } from './backend.js';
 import { esc, makeJoinCode, fmtDate, toCSV, download, loadAccess, showDemoBanner, link } from './ui.js';
 import { LESSONS, LESSON_STATES, lessonState } from './lessons.js';
 import { UNIT_NAME, REQUEST_EMAIL_TO, PRIMARY_OWNER } from './config.js';
+import { startLeading, stopLeading } from './live.js';
+import { renderProgress, renderAttendance } from './classdata.js';
 
 const app = document.getElementById('app');
 const who = document.getElementById('who');
@@ -104,6 +106,9 @@ function showPending(justSent = false) {
 
 /* ---------------- home ---------------- */
 function showHome() {
+  // teacher.html?c=<class> opens that class (the lead view links back here).
+  const want = new URLSearchParams(location.search).get('c');
+  if (want) { if (screen !== 'class') openClass(want); return; }
   screen = 'home';
   clearSubs();
   app.innerHTML = `<div class="tabs">
@@ -119,6 +124,7 @@ async function renderClasses(msg = '') {
   const ids = Object.keys((await backend.get('teacherClasses/' + user.uid)) || {});
   const classes = (await Promise.all(ids.map(async id => ({ id, c: await backend.get('classes/' + id) })))).filter(x => x.c && !x.c.archived);
   const schools = access.isAdmin ? ((await backend.get('schools')) || {}) : null;
+  if (!body.isConnected) return; // the teacher opened a class while this list was loading
   const mySchool = access.teacher && access.teacher.schoolId;
   const yr = new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0);
   body.innerHTML = `
@@ -160,17 +166,29 @@ async function renderClasses(msg = '') {
 }
 
 /* ---------------- one class ---------------- */
-function openClass(cid) {
+function openClass(cid, classTab = 'overview') {
   clearSubs();
   screen = 'class';
-  let cls = null, members = {};
+  history.replaceState(null, '', link('teacher.html', { c: cid }));
+  let cls = null, members = {}, drawnTab = '';
   const render = () => {
     if (!cls) return;
+    if (classTab !== 'overview') {
+      // Progress and Attendance load their data once when opened (Refresh reloads), so they don't jump while you read.
+      if (drawnTab === classTab) return;
+      drawnTab = classTab;
+      app.innerHTML = classHead() + '<div class="card" id="cdata"></div>';
+      wireHead();
+      const ctx = { cid, cls, members };
+      (classTab === 'progress' ? renderProgress : renderAttendance)(app.querySelector('#cdata'), ctx);
+      return;
+    }
+    drawnTab = '';
     const states = cls.lessons || {};
     const live = cls.live && cls.live.lessonId ? cls.live : null;
     const rows = Object.entries(members).sort((a, b) => a[1].alias.localeCompare(b[1].alias));
     const origin = location.href.replace(/teacher\.html.*$/, '');
-    app.innerHTML = `<button class="small ghost" id="back">← My classes</button>
+    app.innerHTML = classHead() + `
     <div class="row" style="margin-top:12px">
       <div class="col card center" style="flex:0 0 320px"><div class="muted">${esc(cls.name)} · joining code</div>
         <div class="big-code">${esc(cls.joinCode)}</div>
@@ -200,7 +218,7 @@ function openClass(cid) {
           <td>${fmtDate(m.joinedAt)}</td><td><button class="small ghost" data-remove="${uid}">Remove</button></td></tr>`).join('')}</table>`
         : `<p class="muted">No students yet. They join with code <b>${esc(cls.joinCode)}</b>.</p>`}
     </div>`;
-    $('#back').onclick = () => { clearSubs(); showHome(); };
+    wireHead();
     $('#open').onchange = e => backend.update('classes/' + cid, { open: e.target.checked });
     $('#notesApp').onchange = e => backend.update('classes/' + cid, { notesApp: e.target.value });
     app.querySelectorAll('[data-lesson]').forEach(s => s.onchange = () => {
@@ -209,10 +227,11 @@ function openClass(cid) {
       backend.update('classes/' + cid, upd);
     });
     app.querySelectorAll('[data-lead]').forEach(b => b.onclick = async () => {
-      await backend.update('classes/' + cid, { live: { lessonId: b.dataset.lead, screen: 0, startedAt: backend.now(), by: user.uid } });
+      if (live) await stopLeading(cid, live, members);
+      await startLeading(cid, b.dataset.lead, user.uid);
       location.href = link('lead.html', { c: cid, l: b.dataset.lead });
     });
-    if ($('#stopLead')) $('#stopLead').onclick = () => backend.update('classes/' + cid, { live: null });
+    if ($('#stopLead')) $('#stopLead').onclick = () => stopLeading(cid, live, members);
     app.querySelectorAll('[data-remove]').forEach(b => confirmButton(b, 'Confirm remove', async () => {
       await backend.remove(`studentClasses/${b.dataset.remove}/${cid}`);
       await backend.remove(`members/${cid}/${b.dataset.remove}`);
@@ -222,8 +241,18 @@ function openClass(cid) {
       ...rows.map(([, m]) => [m.alias, m.email, m.method, cls.name, cls.joinCode, cls.year, cls.semester, new Date(m.joinedAt).toISOString().slice(0, 10)]),
     ]));
   };
+  const classHead = () => `<div class="row" style="align-items:center;gap:10px"><button class="small ghost" id="back" style="flex:0 0 auto">← My classes</button>
+      <h2 style="margin:0;flex:0 0 auto">${esc(cls.name)}</h2>
+      <div class="tabs" style="margin:0;flex:1 1 auto">${[['overview', 'Overview'], ['progress', 'Progress'], ['attendance', 'Attendance']]
+        .map(([k, t]) => `<button class="tab ${classTab === k ? 'on' : ''}" data-ct="${k}">${t}</button>`).join('')}
+        ${classTab !== 'overview' ? '<button class="small ghost" id="reload" style="margin-left:auto">↻ Refresh</button>' : ''}</div></div>`;
+  const wireHead = () => {
+    $('#back').onclick = () => { clearSubs(); history.replaceState(null, '', link('teacher.html')); showHome(); };
+    app.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { classTab = b.dataset.ct; drawnTab = ''; render(); });
+    if ($('#reload')) $('#reload').onclick = () => { drawnTab = ''; render(); };
+  };
   unsub.push(backend.on('classes/' + cid, c => { cls = c; render(); }));
-  unsub.push(backend.on('members/' + cid, m => { members = m || {}; render(); }));
+  unsub.push(backend.on('members/' + cid, m => { members = m || {}; if (classTab === 'overview') render(); }));
 }
 
 /* ---------------- administration ---------------- */

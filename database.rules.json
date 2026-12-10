@@ -245,6 +245,39 @@
           }
         }
       }
+    },
+    "attendance": {
+      "$cid": {
+        ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        "$sess": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['lessonId', 'startedAt']) && newData.child('lessonId').val().matches(/^P[0-9][0-9]$/) && newData.child('startedAt').isNumber())",
+          "lessonId": {},
+          "startedAt": {},
+          "by": {
+            ".validate": "newData.isString()"
+          },
+          "endedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "marks": {
+            "$uid": {
+              ".validate": "newData.hasChildren(['s', 'at']) && newData.child('s').val().matches(/^(present|late|absent)$/) && newData.child('at').isNumber()",
+              "s": {},
+              "at": {},
+              "auto": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
     }
   }
 }

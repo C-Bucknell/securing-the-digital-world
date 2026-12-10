@@ -156,3 +156,29 @@ input.nb-blank { display: inline-block; width: auto; padding: 2px 6px; margin: 0
 .nb-own { font-size: 15px; }
 .nb-slide { overflow-x: auto; }
 .nb-drawer { overflow-x: hidden; }
+
+/* lead tabs, screen grid, presenter */
+.lead-tabs { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.lead-tabs .gap { flex: 1; }
+.ghost-btn { background: transparent; color: var(--navy2); border: 2px solid var(--line); }
+#jump { width: auto; max-width: 320px; }
+.screen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sg { position: relative; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; background: #fff; color: var(--navy); border: 2px solid var(--line); min-height: 86px; padding: 10px 12px; font-weight: 400; }
+.sg.here { border-color: var(--teal); background: var(--teal-l); }
+.sg-n { font-weight: 700; color: var(--grey); font-size: 13px; } .sg-t { font-weight: 700; } .sg-m { font-size: 13px; color: var(--grey); }
+.sg-c { position: absolute; top: 8px; right: 10px; background: var(--amber); color: var(--navy); border-radius: 10px; padding: 1px 8px; font-size: 13px; font-weight: 700; }
+select.att { width: auto; padding: 4px 8px; }
+select.att.present { background: #e5f4e4; } select.att.late { background: #fff4dd; } select.att.absent { background: #fbebeb; }
+body.present { background: #0b1f33; }
+body.present main { max-width: none; padding: 16px 24px; }
+.present-card { min-height: calc(100vh - 90px); font-size: 26px; padding: 40px 60px; }
+.present-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #c8d6e5; margin-top: 10px; font-size: 15px; }
+.present-wait { color: #fff; font-size: 30px; text-align: center; margin-top: 30vh; }
+.hidden { display: none !important; }
+
+.table-wrap { overflow-x: auto; }
+table.small-table { font-size: 14px; } table.small-table th { font-size: 13px; vertical-align: bottom; }
+td.pc.done { background: #e5f4e4; } td.pc.part { background: #fff4dd; }
+.exit-ans { border-bottom: 1px solid var(--line); padding: 6px 0; }
+td.center { text-align: center; }
+.tnotes-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
