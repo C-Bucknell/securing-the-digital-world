@@ -18,33 +18,84 @@ export async function renderProgress(el, ctx, lessonId = null) {
   el.innerHTML = '<p class="muted">Loading progress…</p>';
   if (lessonId) return renderLesson(el, ctx, lessonId);
   const { cid, cls, members } = ctx;
-  const [progress, responses] = await Promise.all([
-    backend.get(`progress/${cid}`).catch(() => null), backend.get(`responses/${cid}`).catch(() => null)]);
+  const [progress, responses, notes, attendance] = await Promise.all([
+    backend.get(`progress/${cid}`).catch(() => null), backend.get(`responses/${cid}`).catch(() => null),
+    backend.get(`notes/${cid}`).catch(() => null), backend.get(`attendance/${cid}`).catch(() => null)]);
   const ready = LESSONS.filter(l => l.ready);
   const lessons = await Promise.all(ready.map(l => loadLesson(l.id)));
   const keysByLesson = Object.fromEntries(await Promise.all(ready.map(async l => [l.id, (await backend.get('lessonKeys/' + l.id).catch(() => null)) || {}])));
+  const sessions = Object.values(attendance || {}).filter(a => a && a.lessonId);
   const rows = sorted(members);
-  const cell = (u, l, lesson) => {
+  const stats = (u, l, lesson) => {
     const p = ((progress || {})[u] || {})[l.id];
-    if (!p) return { txt: '–', cls: '', csv: 'Not started' };
-    const seen = Object.keys(p.seen || {}).length, total = lesson.screens.length;
-    const rs = ((responses || {})[l.id] || {})[u] || {};
-    const marked = lesson.screens.filter(s => hasKey(s) && rs[s.id]).map(s => { const r = parse(rs[s.id]); return r && r.locked ? mark(s, r.v, keysByLesson[l.id][s.id]) : null; }).filter(Boolean);
-    const score = marked.length ? Math.round(100 * marked.filter(m => m.correct).length / marked.length) : null;
-    const status = p.done ? 'Completed' : `${seen}/${total} screens`;
-    return { txt: `${p.done ? '✔ ' : ''}${status}${score != null ? ` · ${score}%` : ''}`, cls: p.done ? 'done' : 'part', csv: `${status}${score != null ? ` (${score}% correct)` : ''}` };
+    return p || (((responses || {})[l.id] || {})[u]) ? lessonStats(lesson, p, ((responses || {})[l.id] || {})[u], keysByLesson[l.id], (((notes || {})[u] || {})[l.id])) : null;
   };
-  el.innerHTML = `<div class="row" style="align-items:center"><h2 class="col" style="margin:0">Progress</h2><button class="small ghost" id="pcsv">⬇ Progress CSV</button></div>
-    <p class="muted small">Each cell shows screens seen (or ✔ completed) and the % of marked activities a student got fully right. Click a lesson for every answer.</p>
-    ${rows.length ? `<div class="table-wrap"><table class="prog"><tr><th>Student</th>${ready.map(l => `<th><a href="#" data-lesson="${l.id}">${l.n}. ${esc(l.title)}</a></th>`).join('')}</tr>
-      ${rows.map(([u, m]) => `<tr><td><b>${esc(m.alias)}</b></td>${ready.map((l, k) => { const c = cell(u, l, lessons[k]); return `<td class="pc ${c.cls}">${c.txt}</td>`; }).join('')}</tr>`).join('')}</table></div>`
+  const att = u => {
+    const ms = sessions.map(a => ((a.marks || {})[u] || {}).s);
+    return { present: ms.filter(x => x === 'present').length, late: ms.filter(x => x === 'late').length, absent: ms.filter(x => x === 'absent').length, of: sessions.length };
+  };
+  const cell = st => !st ? { txt: '<span class="muted">Not started</span>', cls: '' } : {
+    cls: st.done ? 'done' : 'part',
+    txt: `<b>${st.done ? '✔ Completed' : `${st.seen}/${st.total} screens`}</b><br><span class="small">${st.answered}/${st.acts.length} activities`
+      + `${st.pct != null ? ` · ${st.correct}/${st.marked} right (${st.pct}%)` : ''}${st.filled != null ? ` · notes ${st.filled}/${st.blanks}` : ''}`
+      + `<br><span class="muted">${st.mode}${st.at ? ' · ' + when(st.at) : ''}</span></span>`,
+  };
+  el.innerHTML = `<div class="row" style="align-items:center"><h2 class="col" style="margin:0">Progress</h2><button class="small ghost" id="pcsv">⬇ Progress CSV (full detail)</button></div>
+    <p class="muted small">For each lesson: screens seen (or ✔ completed), activities answered, marked activities right, notes blanks filled, and how and when they last worked on it. Click a lesson for every answer.</p>
+    ${rows.length ? `<div class="table-wrap"><table class="prog small-table"><tr><th>Student</th><th>Attendance</th>${ready.map(l => `<th><a href="#" data-lesson="${l.id}">${l.n}. ${esc(l.title)}</a></th>`).join('')}</tr>
+      ${rows.map(([u, m]) => { const a = att(u); return `<tr><td><b>${esc(m.alias)}</b></td>
+        <td>${a.of ? `${a.present + a.late}/${a.of}${a.late ? `<br><span class="muted small">${a.late} late</span>` : ''}` : '<span class="muted">–</span>'}</td>
+        ${ready.map((l, k) => { const c = cell(stats(u, l, lessons[k])); return `<td class="pc ${c.cls}">${c.txt}</td>`; }).join('')}</tr>`; }).join('')}</table></div>`
       : '<p class="muted">No students yet.</p>'}
     <p class="muted small">Lessons not yet on the platform don't appear here.</p>`;
   el.querySelectorAll('[data-lesson]').forEach(a => a.onclick = e => { e.preventDefault(); renderProgress(el, ctx, a.dataset.lesson); });
-  el.querySelector('#pcsv').onclick = () => download(`${fileBase(cls)} - progress.csv`, toCSV([
-    ['Alias', ...ready.map(l => `${l.n}. ${l.title}`)],
-    ...rows.map(([u, m]) => [m.alias, ...ready.map((l, k) => cell(u, l, lessons[k]).csv)]),
-  ]));
+  el.querySelector('#pcsv').onclick = () => {
+    const head = ['Alias', 'Lessons led', 'Present', 'Late', 'Absent', 'Attendance %'];
+    ready.forEach((l, k) => {
+      const t = `${l.n}`;
+      head.push(`${t} Screens seen`, `${t} Screens total`, `${t} Completed`, `${t} Mode`, `${t} Last active`, `${t} Activities answered`, `${t} Activities total`,
+        `${t} Marked correct`, `${t} Marked total`, `${t} % correct`, `${t} Notes blanks filled`, `${t} Notes blanks total`,
+        ...lessons[k].screens.filter(takesResponse).map(s => `${t}.${lessons[k].screens.indexOf(s) + 1} ${s.title}`));
+    });
+    download(`${fileBase(cls)} - progress.csv`, toCSV([head, ...rows.map(([u, m]) => {
+      const a = att(u);
+      const row = [m.alias, a.of, a.present, a.late, a.absent, a.of ? Math.round(100 * (a.present + a.late) / a.of) : ''];
+      ready.forEach((l, k) => {
+        const st = stats(u, l, lessons[k]), nActs = lessons[k].screens.filter(takesResponse).length;
+        if (!st) { row.push(0, lessons[k].screens.length, 'No', '', '', 0, nActs, '', '', '', '', blankCount(lessons[k]), ...Array(nActs).fill('')); return; }
+        row.push(st.seen, st.total, st.done ? 'Yes' : 'No', st.mode, st.at ? new Date(st.at).toLocaleString('en-AU') : '', st.answered, st.acts.length,
+          st.marked ? st.correct : '', st.marked || '', st.pct ?? '', st.filled ?? '', st.blanks, ...st.results.map(r => r.t));
+      });
+      return row;
+    })]));
+  };
+}
+
+// One student's result on one activity: h = table cell HTML, t = text for CSVs, done = locked in / answered, correct = true/false/null.
+function activityResult(s, x, key) {
+  const r = x && parse(x);
+  if (!r) return { h: '<span class="muted">–</span>', t: '', done: false, correct: null };
+  if (!r.locked && s.type !== 'path') return { h: '<span class="muted">…</span>', t: 'Started, not locked in', done: false, correct: null };
+  if (s.type === 'tps') return { h: `<span title="${esc(r.v.pair)}">✎</span>`, t: r.v.pair, done: true, correct: null };
+  if (s.type === 'exit') return { h: `<span title="${esc((r.v.a || []).join(' | '))}">✎ ${r.v.c || ''}</span>`, t: `Confidence ${r.v.c}: ${(r.v.a || []).join(' | ')}`, done: true, correct: null };
+  if (s.type === 'path') { const e = s.nodes[(r.v || []).slice(-1)[0]]?.end; return { h: { good: '✔', ok: '◐', bad: '✖' }[e] || '…', t: e ? `${e} ending` : 'Exploring', done: !!e, correct: null }; }
+  const m = mark(s, r.v, key);
+  if (!m) return { h: 'Locked', t: 'Locked in (no key)', done: true, correct: null };
+  const part = m.parts ? ` ${m.parts.filter(Boolean).length}/${m.parts.length}` : '';
+  return { h: m.correct ? '<span class="t-green">✔</span>' : `<span class="t-red">✖${part}</span>`, t: m.correct ? 'Correct' : 'Not quite' + part, done: true, correct: !!m.correct };
+}
+const blankCount = lesson => lesson.screens.filter(s => s.note && s.body).map(s => (s.body.match(/\[\[/g) || []).length).reduce((a, b) => a + b, 0);
+function lessonStats(lesson, p, rs, keys, n) {
+  const acts = lesson.screens.filter(takesResponse);
+  const results = acts.map(s => activityResult(s, (rs || {})[s.id], (keys || {})[s.id]));
+  const markedRs = results.filter(r => r.correct !== null);
+  return {
+    acts, results, seen: Object.keys((p || {}).seen || {}).length, total: lesson.screens.length, done: !!(p && p.done),
+    mode: p ? (p.mode === 'live' ? 'Led' : p.mode === 'self' ? 'Self-paced' : '') : '', at: p && p.at,
+    answered: results.filter(r => r.done).length, marked: markedRs.length, correct: markedRs.filter(r => r.correct).length,
+    pct: markedRs.length ? Math.round(100 * markedRs.filter(r => r.correct).length / markedRs.length) : null,
+    blanks: blankCount(lesson), filled: n && n.at ? Object.values(n.b || {}).filter(v => String(v).trim()).length : null,
+  };
 }
 
 async function renderLesson(el, ctx, lid) {
@@ -55,20 +106,9 @@ async function renderLesson(el, ctx, lid) {
     backend.get(`progress/${cid}`).catch(() => null), backend.get(`responses/${cid}/${lid}`).catch(() => null),
     backend.get('lessonKeys/' + lid).catch(() => null), backend.get(`notes/${cid}`).catch(() => null)]);
   const acts = lesson.screens.filter(takesResponse);
-  const blanks = (lesson.screens.filter(s => s.note && s.body).map(s => (s.body.match(/\[\[/g) || []).length).reduce((a, b) => a + b, 0));
+  const blanks = blankCount(lesson);
   const rows = sorted(members);
-  const result = (u, s) => {
-    const x = ((responses || {})[u] || {})[s.id]; const r = x && parse(x);
-    if (!r) return { h: '<span class="muted">–</span>', t: '' };
-    if (!r.locked && s.type !== 'path') return { h: '<span class="muted">…</span>', t: 'Started, not locked in' };
-    if (s.type === 'tps') return { h: `<span title="${esc(r.v.pair)}">✎</span>`, t: r.v.pair };
-    if (s.type === 'exit') return { h: `<span title="${esc((r.v.a || []).join(' | '))}">✎ ${r.v.c || ''}</span>`, t: `Confidence ${r.v.c}: ${(r.v.a || []).join(' | ')}` };
-    if (s.type === 'path') { const e = s.nodes[(r.v || []).slice(-1)[0]]?.end; return { h: { good: '✔', ok: '◐', bad: '✖' }[e] || '…', t: e || 'Exploring' }; }
-    const m = mark(s, r.v, (keys || {})[s.id]);
-    if (!m) return { h: 'Locked', t: 'Locked in (no key)' };
-    const part = m.parts ? ` ${m.parts.filter(Boolean).length}/${m.parts.length}` : '';
-    return { h: m.correct ? '<span class="t-green">✔</span>' : `<span class="t-red">✖${part}</span>`, t: m.correct ? 'Correct' : 'Not quite' + part };
-  };
+  const result = (u, s) => activityResult(s, ((responses || {})[u] || {})[s.id], (keys || {})[s.id]);
   el.innerHTML = `<p><a href="#" id="backAll">← All lessons</a></p>
     <div class="row" style="align-items:center"><h2 class="col" style="margin:0">${info.n}. ${esc(lesson.title)}</h2><button class="small ghost" id="lcsv">⬇ Answers CSV</button></div>
     <p class="muted small">✔ correct · ✖ not quite (with parts right) · … started · ✎ written answer (hover to read, or open below) · – not attempted. Choose a path: ✔ good, ◐ better, ✖ poor ending.</p>

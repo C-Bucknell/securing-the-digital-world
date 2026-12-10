@@ -114,7 +114,7 @@ function drawBar() {
 }
 
 const notesHint = tag => cls && cls.notesApp === 'onenote'
-  ? `📓 Copy the <span class="red">red words</span> into section ${esc(tag)} of your OneNote notes. (My notes → Copy for OneNote gives you the whole page.)`
+  ? `📓 Write the <span class="red">red words</span> into section ${esc(tag)} of your OneNote page. (No page yet? <a href="#" class="open-notes">My notes</a> → Copy for OneNote.)`
   : `📓 Fill in the <span class="red">red words</span> in section ${esc(tag)} of <a href="#" class="open-notes">My notes</a>.`;
 
 // My notes: a slide-out notebook for this lesson, saved to notes/{class}/{student}/{lesson}.
@@ -129,10 +129,15 @@ function setupNotes() {
   const open = async () => {
     drawer.classList.add('open');
     if (loaded) return; loaded = true;
+    const title = `${lessonInfo(lid).n}. ${lesson.title}`;
+    if (cls.notesApp === 'onenote') {
+      // OneNote classes: students get the blank pages to paste into OneNote, and write their notes there.
+      renderNotebook(drawer.querySelector('#nbBody'), lesson, { blank: true, onenote: true, title });
+      return;
+    }
     const data = (await backend.get(`notes/${cid}/${user.uid}/${lid}`).catch(() => null)) || {};
     renderNotebook(drawer.querySelector('#nbBody'), lesson, {
-      data, title: `${lessonInfo(lid).n}. ${lesson.title}`,
-      save: v => backend.set(`notes/${cid}/${user.uid}/${lid}`, { ...v, at: backend.now() }),
+      data, title, save: v => backend.set(`notes/${cid}/${user.uid}/${lid}`, { ...v, at: backend.now() }),
     });
   };
   btn.onclick = () => (drawer.classList.contains('open') ? drawer.classList.remove('open') : open());

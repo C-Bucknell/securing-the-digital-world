@@ -125,7 +125,9 @@
     "responses": {
       "$cid": {
         ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
         "$lid": {
+          ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
             "$sid": {
@@ -145,6 +147,7 @@
     "presence": {
       "$cid": {
         ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid && (root.child('members/' + $cid + '/' + auth.uid).exists() || !newData.exists())",
           ".validate": "!newData.exists() || (newData.hasChildren(['lessonId', 'screen', 'at']) && newData.child('lessonId').isString() && newData.child('lessonId').val().length <= 4 && newData.child('screen').isNumber() && newData.child('at').isNumber())",
@@ -163,6 +166,7 @@
     "progress": {
       "$cid": {
         ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           "$lid": {
@@ -223,6 +227,7 @@
     "notes": {
       "$cid": {
         ".read": "auth != null && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
+        ".write": "auth != null && !newData.exists() && (root.child('classes/' + $cid + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           "$lid": {

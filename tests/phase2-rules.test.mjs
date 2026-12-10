@@ -205,3 +205,27 @@ test('attendance marks must be present, late or absent', async () => {
   await assertFails(set(ref(tA(), 'attendance/c1/sess1/marks/s2'), { s: 'present' }));
   await assertFails(set(ref(tA(), 'attendance/c1/sess9'), { lessonId: 'P05' }));
 });
+
+// ---------------------------------------------------------------- clearing and deleting class data
+test('the class teacher can clear a lesson\'s answers and delete a class\'s data, but not write at those levels', async () => {
+  await assertSucceeds(remove(ref(tA(), 'responses/c1/P05')));
+  await assertSucceeds(remove(ref(tA(), 'responses/c1')));
+  await assertSucceeds(remove(ref(tA(), 'progress/c1')));
+  await assertSucceeds(remove(ref(tA(), 'presence/c1')));
+  await assertSucceeds(remove(ref(tA(), 'notes/c1')));
+  await assertSucceeds(remove(ref(tA(), 'attendance/c1')));
+  await assertFails(set(ref(tA(), 'responses/c1/P05'), { s2: { x: { v: '1', locked: true, at: 1 } } }));
+  await assertFails(set(ref(tA(), 'progress/c1'), { s2: { P05: { screen: 1 } } }));
+});
+test('other teachers and students cannot clear a class\'s data', async () => {
+  await assertFails(remove(ref(tB(), 'responses/c1/P05')));
+  await assertFails(remove(ref(tB(), 'progress/c1')));
+  await assertFails(remove(ref(stu(2), 'responses/c1/P05')));
+  await assertFails(remove(ref(stu(2), 'notes/c1')));
+});
+test('the class teacher can delete their whole class, in the order the class page does it', async () => {
+  await env.withSecurityRulesDisabled(c => update(ref(c.database()), { 'joinCodes/ABC234': { classId: 'c1', schoolId: 'sA' }, 'studentClasses/s2/c1': true, 'teacherClasses/tA/c1': true }));
+  for (const p of ['responses/c1', 'progress/c1', 'presence/c1', 'notes/c1', 'attendance/c1', 'members/c1/s2', 'members/c1/s3',
+    'studentClasses/s2/c1', 'joinCodes/ABC234', 'teacherClasses/tA/c1', 'classes/c1']) await assertSucceeds(remove(ref(tA(), p)));
+  await assertFails(remove(ref(tB(), 'classes/c2/name')));
+});

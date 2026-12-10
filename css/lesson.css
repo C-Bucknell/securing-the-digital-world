@@ -182,3 +182,5 @@ td.pc.done { background: #e5f4e4; } td.pc.part { background: #fff4dd; }
 .exit-ans { border-bottom: 1px solid var(--line); padding: 6px 0; }
 td.center { text-align: center; }
 .tnotes-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.danger-zone { border: 2px solid #f3c4c6; }
+figure.diagram { margin: 12px 0; } figure.diagram img { width: 100%; max-width: 760px; height: auto; display: block; border-radius: 10px; }

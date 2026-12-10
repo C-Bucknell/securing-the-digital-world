@@ -122,7 +122,8 @@ function showHome() {
 async function renderClasses(msg = '') {
   const body = $('#body');
   const ids = Object.keys((await backend.get('teacherClasses/' + user.uid)) || {});
-  const classes = (await Promise.all(ids.map(async id => ({ id, c: await backend.get('classes/' + id) })))).filter(x => x.c && !x.c.archived);
+  const allClasses = (await Promise.all(ids.map(async id => ({ id, c: await backend.get('classes/' + id) })))).filter(x => x.c);
+  const classes = allClasses.filter(x => !x.c.archived), archived = allClasses.filter(x => x.c.archived);
   const schools = access.isAdmin ? ((await backend.get('schools')) || {}) : null;
   if (!body.isConnected) return; // the teacher opened a class while this list was loading
   const mySchool = access.teacher && access.teacher.schoolId;
@@ -134,6 +135,9 @@ async function renderClasses(msg = '') {
           ${classes.map(({ id, c }) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.year)} · Sem ${esc(c.semester)}</td>
             <td class="mono">${esc(c.joinCode)}</td><td><button class="small" data-open="${id}">Open</button></td></tr>`).join('')}</table>`
           : '<p class="muted">No classes yet. Create one to get a joining code.</p>'}
+        ${archived.length ? `<details style="margin-top:14px"><summary><b>Archived classes (${archived.length})</b></summary>
+          <table class="prog"><tr><th>Class</th><th>Year / semester</th><th></th></tr>${archived.map(({ id, c }) => `<tr><td>${esc(c.name)}</td>
+            <td>${esc(c.year)} · Sem ${esc(c.semester)}</td><td><button class="small ghost" data-open="${id}">Open</button> <button class="small" data-restore="${id}">Restore</button></td></tr>`).join('')}</table></details>` : ''}
       </div>
       <div class="col"><h2>Create a class</h2>
         <label>Class name</label><input id="cname" type="text" maxlength="40" placeholder="e.g. 8DTEA">
@@ -146,6 +150,7 @@ async function renderClasses(msg = '') {
       </div>
     </div>`;
   body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openClass(b.dataset.open));
+  body.querySelectorAll('[data-restore]').forEach(b => b.onclick = async () => { await backend.update('classes/' + b.dataset.restore, { archived: null }); renderClasses(); });
   $('#create').onclick = async () => {
     const name = $('#cname').value.trim();
     const schoolId = access.isAdmin ? ($('#cschool') && $('#cschool').value) : mySchool;
@@ -194,10 +199,12 @@ function openClass(cid, classTab = 'overview') {
         <div class="big-code">${esc(cls.joinCode)}</div>
         <div class="muted small" style="word-break:break-all">Students go to<br><b>${esc(origin)}</b></div>
         <label class="check" style="justify-content:center"><input type="checkbox" id="open" ${cls.open ? 'checked' : ''}> Open for new students</label>
-        <label style="margin-top:12px">Students take notes in</label>
-        <select id="notesApp"><option value="platform" ${cls.notesApp !== 'onenote' ? 'selected' : ''}>My notes on this platform</option>
-          <option value="onenote" ${cls.notesApp === 'onenote' ? 'selected' : ''}>OneNote</option></select>
-        <p class="muted small">Either way, students can copy or download their notes pages into OneNote, Word, Google Docs or a PDF.</p>
+        <label style="margin-top:12px">Where students write their notes</label>
+        <select id="notesApp"><option value="platform" ${cls.notesApp !== 'onenote' ? 'selected' : ''}>On this platform (My notes)</option>
+          <option value="onenote" ${cls.notesApp === 'onenote' ? 'selected' : ''}>In OneNote</option></select>
+        <p class="muted small" style="text-align:left">${cls.notesApp === 'onenote'
+          ? '<b>In OneNote:</b> My notes gives students the blank notes pages to paste into OneNote, and slides tell them to write the red words in OneNote. Nothing is saved here, so the Notes column in Progress stays empty.'
+          : '<b>On this platform:</b> students fill the blanks and their own notes in My notes. It saves as they type, you can see how many blanks they\'ve filled in Progress, and they can still copy or download it to OneNote, Word or PDF.'}</p>
       </div>
       <div class="col card"><h2>Lessons</h2>
         <p class="muted small">Open a lesson to make it available. Any open lesson can be led by you (students' screens follow yours) or done self-paced by students who missed it or when you're away.</p>
@@ -208,7 +215,7 @@ function openClass(cid, classTab = 'overview') {
           ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
           <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st === 'open' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
             ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>
-              · <a class="small" href="${link('notes.html', { l: l.id })}" target="_blank" title="Blank notes framework to copy into OneNote or download">Notes</a>` : ''}</td></tr>`; }).join('')}</table>
+              · <a class="small" href="${link('notes.html', { l: l.id, c: cid })}" title="Blank notes framework to copy into OneNote or download">Notes</a>` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
     <div class="card"><div class="row" style="align-items:center"><h2 class="col" style="margin:0">Students (${rows.length})</h2>
@@ -217,7 +224,16 @@ function openClass(cid, classTab = 'overview') {
         ${rows.map(([uid, m]) => `<tr><td><b>${esc(m.alias)}</b></td><td>${esc(friendlyLogin(m.email))}</td><td>${m.method === 'code' ? 'Class code' : 'Microsoft'}</td>
           <td>${fmtDate(m.joinedAt)}</td><td><button class="small ghost" data-remove="${uid}">Remove</button></td></tr>`).join('')}</table>`
         : `<p class="muted">No students yet. They join with code <b>${esc(cls.joinCode)}</b>.</p>`}
-    </div>`;
+    </div>
+    <div class="card danger-zone"><h2>Archive or delete this class</h2>
+      ${cls.archived ? `<p>This class is <b>archived</b>: it's hidden from your class list and students can't join. Its data is kept.</p>
+        <button id="restore">Restore class</button>`
+        : `<p><b>Archive</b> hides the class at the end of the semester and closes it to new students. All its data (progress, attendance, notes) is kept and you can restore it any time.</p>
+        <button class="secondary" id="archive">Archive class</button>`}
+      <p style="margin-top:16px"><b>Delete permanently</b> removes the class, its joining code, its student list and every answer, note, progress and attendance record. Students' logins stay, but they leave the class. <b>This can't be undone</b> – download any CSVs you need first.</p>
+      <label>Type the class name (<b>${esc(cls.name)}</b>) to confirm</label>
+      <div class="row" style="gap:10px;max-width:560px"><input id="delName" type="text" class="col" autocomplete="off"><button class="warn" id="delClass" disabled>Delete class permanently</button></div>
+      <div id="delMsg"></div></div>`;
     wireHead();
     $('#open').onchange = e => backend.update('classes/' + cid, { open: e.target.checked });
     $('#notesApp').onchange = e => backend.update('classes/' + cid, { notesApp: e.target.value });
@@ -236,6 +252,23 @@ function openClass(cid, classTab = 'overview') {
       await backend.remove(`studentClasses/${b.dataset.remove}/${cid}`);
       await backend.remove(`members/${cid}/${b.dataset.remove}`);
     }));
+    if ($('#archive')) $('#archive').onclick = async () => {
+      if (live) await stopLeading(cid, live, members);
+      await backend.update('classes/' + cid, { archived: true, open: false });
+    };
+    if ($('#restore')) $('#restore').onclick = () => backend.update('classes/' + cid, { archived: null });
+    $('#delName').oninput = e => { $('#delClass').disabled = e.target.value.trim() !== cls.name; };
+    $('#delClass').onclick = async () => {
+      const btn = $('#delClass'); btn.disabled = true; btn.textContent = 'Deleting…';
+      try {
+        await deleteClass(cid, cls, members);
+        clearSubs(); history.replaceState(null, '', link('teacher.html')); showHome();
+      } catch (e) {
+        console.error(e);
+        $('#delMsg').innerHTML = '<div class="feedback bad">The class couldn\'t be fully deleted. Try again, or ask the platform owner.</div>';
+        btn.textContent = 'Delete class permanently'; btn.disabled = false;
+      }
+    };
     $('#csv').onclick = () => download(`${cls.name} - ${cls.year} S${cls.semester} - class list.csv`, toCSV([
       ['Alias', 'Email / login', 'Sign-in', 'Class', 'Class code', 'Year', 'Semester', 'Joined'],
       ...rows.map(([, m]) => [m.alias, m.email, m.method, cls.name, cls.joinCode, cls.year, cls.semester, new Date(m.joinedAt).toISOString().slice(0, 10)]),
@@ -256,6 +289,19 @@ function openClass(cid, classTab = 'overview') {
 }
 
 /* ---------------- administration ---------------- */
+// Deletes a class and everything stored for it. The class record goes last, because the rules check its teacher.
+async function deleteClass(cid, cls, members) {
+  await backend.update('classes/' + cid, { live: null, open: false });
+  for (const p of ['responses', 'progress', 'presence', 'notes', 'attendance']) await backend.remove(`${p}/${cid}`);
+  for (const uid of Object.keys(members || {})) {
+    await backend.remove(`studentClasses/${uid}/${cid}`);
+    await backend.remove(`members/${cid}/${uid}`);
+  }
+  if (cls.joinCode) await backend.remove('joinCodes/' + cls.joinCode);
+  await backend.remove(`teacherClasses/${cls.teacherUid}/${cid}`).catch(() => {});
+  await backend.remove('classes/' + cid);
+}
+
 function renderAdmin() {
   const body = $('#body');
   let schools = {}, teachers = {}, owners = {}, admins = {};
