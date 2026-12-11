@@ -315,6 +315,8 @@ test('relief roster and note live apart from the code, and only the class teache
   await assertFails(set(ref(tA(), 'reliefData/ABCDEFGL'), data));                          // no such code
   await assertFails(set(ref(tA(), 'reliefData/ABCDEFGH'), { ...data, roster: { s2: { a: 'Agent2', e: 'x', phone: '0400' } } }));
   await assertFails(set(ref(tA(), 'reliefData/ABCDEFGH'), { ...data, note: 'x'.repeat(700) }));
+  await assertSucceeds(set(ref(tA(), 'reliefData/ABCDEFGH'), { note: 'No students have joined yet.' }));  // empty class: no roster
+  await assertSucceeds(set(ref(tA(), 'reliefData/ABCDEFGH'), data));
   await assertSucceeds(get(ref(tA(), 'reliefData/ABCDEFGH')));
   await assertFails(get(ref(tB(), 'reliefData/ABCDEFGH')));
   await assertFails(get(ref(stu(2), 'reliefData/ABCDEFGH')));

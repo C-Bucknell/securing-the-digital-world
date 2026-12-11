@@ -355,7 +355,6 @@
       "$code": {
         ".read": "auth != null && ((root.child('reliefSessions/' + auth.uid + '/code').val() === $code && root.child('reliefCodes/' + $code + '/from').val() <= now && root.child('reliefCodes/' + $code + '/expires').val() > now) || root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
         ".write": "auth != null && (root.child('classes/' + root.child('reliefCodes/' + $code + '/cid').val() + '/teacherUid').val() === auth.uid || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))",
-        ".validate": "!newData.exists() || newData.hasChildren(['roster'])",
         "roster": {
           "$uid": {
             ".validate": "newData.hasChildren(['a', 'e']) && newData.child('a').isString() && newData.child('a').val().length <= 30 && newData.child('e').isString() && newData.child('e').val().length <= 120",

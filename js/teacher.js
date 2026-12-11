@@ -318,8 +318,9 @@ function openClass(cid, classTab = 'overview') {
         await backend.set('reliefCodes/' + code, { cid, lid, from, expires, by: user.uid, className: cls.name, students: Object.keys(members).length,
           lessons: Object.fromEntries(LESSONS.filter(l => l.ready).map(l => [l.id, l.id === lid ? 'open' : lessonState((cls.lessons || {})[l.id])])) });
         // The roster (alias and school login, to check against the roll) and note: readable only during the code's time window.
-        await backend.set('reliefData/' + code, { ...(note ? { note } : {}),
-          roster: Object.fromEntries(Object.entries(members).map(([u, m]) => [u, { a: String(m.alias || 'Student').slice(0, 30), e: String(friendlyLogin(m.email || '') || '').slice(0, 120) }])) });
+        const roster = Object.fromEntries(Object.entries(members).map(([u, m]) => [u, { a: String(m.alias || 'Student').slice(0, 30), e: String(friendlyLogin(m.email || '') || '').slice(0, 120) }]));
+        try { await backend.set('reliefData/' + code, { ...(note ? { note } : {}), roster }); }
+        catch (e) { await backend.remove('reliefCodes/' + code).catch(() => {}); throw e; } // don't leave a half-made code
         const upd = { [`relief/${code}`]: { lid, from, expires } };
         // Relief lessons are self-paced, so students must be able to open the lesson without a teacher leading it.
         if (lessonState((cls.lessons || {})[lid]) !== 'open') upd['lessons/' + lid] = 'open';
