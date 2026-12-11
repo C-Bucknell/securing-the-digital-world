@@ -14,6 +14,8 @@ const when = t => (t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', mon
 const fileBase = cls => `${cls.name} - ${cls.year} S${cls.semester}`;
 
 /* ================= Progress ================= */
+// Two views of the same data: 'grid' (one coloured square per student per lesson, with who needs attention) and 'detail' (the text table).
+let view = 'grid';
 export async function renderProgress(el, ctx, lessonId = null) {
   el.innerHTML = '<p class="muted">Loading progress…</p>';
   if (lessonId) return renderLesson(el, ctx, lessonId);
@@ -40,7 +42,58 @@ export async function renderProgress(el, ctx, lessonId = null) {
       + `${st.pct != null ? ` · ${st.correct}/${st.marked} right (${st.pct}%)` : ''}${st.filled != null ? ` · notes ${st.filled}/${st.blanks}` : ''}`
       + `<br><span class="muted">${st.mode}${st.at ? ' · ' + when(st.at) : ''}</span></span>`,
   };
-  el.innerHTML = `<div class="row" style="align-items:center"><h2 class="col" style="margin:0">Progress</h2><button class="small ghost" id="pcsv">⬇ Progress CSV (full detail)</button></div>
+  const viewBar = `<div class="row" style="align-items:center"><h2 class="col" style="margin:0">Progress</h2>
+    <div class="seg">${[['grid', 'Grid'], ['detail', 'Detail']].map(([k, t]) => `<button class="small ${view === k ? '' : 'ghost'}" data-view="${k}">${t}</button>`).join('')}</div>
+    <button class="small ghost" id="pcsv">⬇ Progress CSV (full detail)</button></div>`;
+  const wireBar = () => {
+    el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; renderProgress(el, ctx); });
+    el.querySelectorAll('[data-lesson]').forEach(a => a.onclick = e => { e.preventDefault(); renderProgress(el, ctx, a.dataset.lesson); });
+    el.querySelector('#pcsv').onclick = csv;
+  };
+  if (view === 'grid') {
+    const states = cls.lessons || {};
+    const all = rows.map(([u]) => ready.map((l, k) => stats(u, l, lessons[k])));
+    // Lessons the class has had: any not locked, or any a student has started.
+    const taught = ready.map((l, k) => (states[l.id] && states[l.id] !== 'locked') || all.some(r => r[k]));
+    const cols = ready.map((l, k) => {
+      const sts = all.map(r => r[k]), done = sts.filter(x => x && x.done).length, m = sts.filter(x => x && x.marked);
+      return { done, started: sts.filter(Boolean).length, pct: m.length ? Math.round(100 * m.reduce((a, x) => a + x.correct, 0) / m.reduce((a, x) => a + x.marked, 0)) : null };
+    });
+    const sq = (st, k) => {
+      const l = ready[k];
+      if (!st) return `<td class="g ${taught[k] ? 'none' : 'off'}" title="${esc(l.n + '. ' + l.title)}: not started"></td>`;
+      const tip = `${l.n}. ${l.title}: ${st.done ? 'completed' : `${st.seen}/${st.total} screens`}, ${st.answered}/${st.acts.length} activities${st.pct != null ? `, ${st.pct}% right` : ''}${st.at ? ', ' + when(st.at) : ''}`;
+      const shade = st.pct == null ? '' : st.pct >= 80 ? 'hi' : st.pct >= 50 ? 'mid' : 'lo';
+      return `<td class="g ${st.done ? 'done' : 'part'} ${shade}" title="${esc(tip)}"><a href="#" data-lesson="${l.id}">${st.done ? (st.pct != null ? st.pct + '%' : '✔') : Math.round(100 * st.seen / st.total) + '%'}</a></td>`;
+    };
+    // Who needs attention: missed lessons most of the class has finished, low marks, or nothing started at all.
+    const flags = rows.map(([u, m], i) => {
+      const r = all[i], why = [];
+      const missed = ready.filter((l, k) => taught[k] && !(r[k] && r[k].done) && cols[k].done >= Math.max(2, rows.length / 2)).map(l => l.n);
+      if (missed.length && r.some(Boolean)) why.push(`hasn't finished lesson${missed.length > 1 ? 's' : ''} ${missed.join(', ')}`);
+      const mk = r.filter(x => x && x.marked), tot = mk.reduce((a, x) => a + x.marked, 0), ok = mk.reduce((a, x) => a + x.correct, 0);
+      if (tot >= 4 && ok / tot < 0.5) why.push(`${Math.round(100 * ok / tot)}% right on marked activities`);
+      if (!r.some(Boolean) && taught.some(Boolean)) why.push('hasn\'t started any lesson');
+      const a = att(u); if (a.of >= 2 && a.absent / a.of >= 0.3) why.push(`absent ${a.absent} of ${a.of} led lessons`);
+      return why.length ? { m, why } : null;
+    }).filter(Boolean);
+    el.innerHTML = `${viewBar}
+      <p class="muted small">Each square is one lesson. Green = completed, amber = started, grey outline = not started (faded columns haven't been taught yet). The number is % right on marked activities (or % of screens seen if not finished); a red or orange edge means under 50% or 80% right. Hover for detail, click to see the lesson's answers.</p>
+      ${rows.length ? `<div class="table-wrap"><table class="grid-ov"><tr><th class="nm">Student</th>${ready.map((l, k) => `<th class="${taught[k] ? '' : 'off'}" title="${esc(l.title)}"><a href="#" data-lesson="${l.id}">${l.n}</a></th>`).join('')}<th>Done</th><th>Right</th><th>Here</th></tr>
+        ${rows.map(([u, m], i) => {
+          const r = all[i], mk = r.filter(x => x && x.marked), tot = mk.reduce((a, x) => a + x.marked, 0), a = att(u);
+          return `<tr><td class="nm"><b>${esc(m.alias)}</b></td>${r.map(sq).join('')}
+            <td class="sum">${r.filter(x => x && x.done).length}/${taught.filter(Boolean).length}</td>
+            <td class="sum">${tot ? Math.round(100 * mk.reduce((x, y) => x + y.correct, 0) / tot) + '%' : '–'}</td>
+            <td class="sum">${a.of ? `${a.present + a.late}/${a.of}` : '–'}</td></tr>`;
+        }).join('')}
+        <tr class="tot"><td class="nm">Class</td>${cols.map((c, k) => `<td class="sum ${taught[k] ? '' : 'off'}" title="${c.done} completed, ${c.started - c.done} started${c.pct != null ? `, ${c.pct}% right` : ''}">${c.started ? `${c.done}/${rows.length}${c.pct != null ? `<br><span class="small">${c.pct}%</span>` : ''}` : ''}</td>`).join('')}<td></td><td></td><td></td></tr></table></div>
+        <h3 style="margin-top:18px">Needs attention ${flags.length ? `(${flags.length})` : ''}</h3>
+        ${flags.length ? `<ul class="flags">${flags.map(f => `<li><b>${esc(f.m.alias)}</b> – ${esc(f.why.join('; '))}</li>`).join('')}</ul>` : '<p class="muted">Nobody stands out right now.</p>'}`
+      : '<p class="muted">No students yet.</p>'}`;
+    return wireBar();
+  }
+  el.innerHTML = `${viewBar}
     <p class="muted small">For each lesson: screens seen (or ✔ completed), activities answered, marked activities right, notes blanks filled, and how and when they last worked on it. Click a lesson for every answer.</p>
     ${rows.length ? `<div class="table-wrap"><table class="prog small-table"><tr><th>Student</th><th>Attendance</th>${ready.map(l => `<th><a href="#" data-lesson="${l.id}">${l.n}. ${esc(l.title)}</a></th>`).join('')}</tr>
       ${rows.map(([u, m]) => { const a = att(u); return `<tr><td><b>${esc(m.alias)}</b></td>
@@ -48,8 +101,8 @@ export async function renderProgress(el, ctx, lessonId = null) {
         ${ready.map((l, k) => { const c = cell(stats(u, l, lessons[k])); return `<td class="pc ${c.cls}">${c.txt}</td>`; }).join('')}</tr>`; }).join('')}</table></div>`
       : '<p class="muted">No students yet.</p>'}
     <p class="muted small">Lessons not yet on the platform don't appear here.</p>`;
-  el.querySelectorAll('[data-lesson]').forEach(a => a.onclick = e => { e.preventDefault(); renderProgress(el, ctx, a.dataset.lesson); });
-  el.querySelector('#pcsv').onclick = () => {
+  wireBar();
+  function csv() {
     const head = ['Alias', 'Lessons led', 'Present', 'Late', 'Absent', 'Attendance %'];
     ready.forEach((l, k) => {
       const t = `${l.n}`;
@@ -68,7 +121,7 @@ export async function renderProgress(el, ctx, lessonId = null) {
       });
       return row;
     })]));
-  };
+  }
 }
 
 // One student's result on one activity: h = table cell HTML, t = text for CSVs, done = locked in / answered, correct = true/false/null.

@@ -223,3 +223,17 @@ ul.goals li.done { background: #e3f3e4; color: var(--green); font-weight: 700; }
 .sd-clue { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid #23415f; }
 .sd-clue.on span { color: var(--amber); font-weight: 700; }
 .sd-card h3 { color: #fff; }
+
+/* ---------- class progress grid */
+.seg { display: flex; gap: 4px; }
+table.grid-ov { border-collapse: separate; border-spacing: 3px; font-size: 14px; }
+table.grid-ov th { font-weight: 700; padding: 4px; text-align: center; } table.grid-ov th a { color: inherit; text-decoration: none; }
+table.grid-ov .nm { text-align: left; padding-right: 12px; white-space: nowrap; }
+table.grid-ov td.g { width: 46px; height: 34px; text-align: center; border-radius: 6px; font-size: 12px; font-weight: 700; }
+table.grid-ov td.g a { color: inherit; text-decoration: none; display: block; line-height: 34px; }
+td.g.none { border: 2px solid var(--line); } td.g.off, th.off, td.off { opacity: .35; } td.g.off { border: 2px dashed var(--line); }
+td.g.part { background: #fde7b8; color: #7a5200; } td.g.done { background: #cdebd0; color: var(--green); }
+td.g.mid { box-shadow: inset 0 0 0 3px var(--amber); } td.g.lo { box-shadow: inset 0 0 0 3px var(--red); }
+table.grid-ov td.sum { text-align: center; color: var(--grey); padding: 0 6px; }
+table.grid-ov tr.tot td { border-top: 2px solid var(--line); padding-top: 4px; font-weight: 700; }
+ul.flags li { margin: 4px 0; }
