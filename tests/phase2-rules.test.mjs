@@ -288,6 +288,8 @@ test('the class teacher creates and cancels relief codes; others cannot', async 
   await assertFails(set(ref(tB(), 'reliefCodes/ABCDEFGJ'), relief({ by: 'tB' })));         // not their class
   await assertFails(set(ref(stu(2), 'reliefCodes/ABCDEFGK'), relief({ by: 's2' })));
   await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGL'), relief({ expires: Date.now() + 3 * DAY }))); // more than one day
+  await assertSucceeds(set(ref(tA(), 'reliefCodes/ABCDEFGM'), relief({ from: Date.now() + 14 * DAY, expires: Date.now() + 14 * DAY + 3600000 }))); // two weeks ahead
+  await assertFails(set(ref(tA(), 'reliefCodes/ABCDEFGN'), relief({ from: Date.now() + 16 * DAY, expires: Date.now() + 16 * DAY + 3600000 })));  // too far ahead
   await assertFails(set(ref(tA(), 'reliefCodes/abc'), relief()));                         // bad code
   await assertFails(update(ref(tB(), 'reliefCodes/ABCDEFGH'), { lid: 'P06' }));
   await assertSucceeds(remove(ref(tA(), 'reliefCodes/ABCDEFGH')));
@@ -357,4 +359,11 @@ test('relief codes stop working outside their day', async () => {
   await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'reliefCodes/ABCDEFGJ'), { expires: Date.now() - 1 }));
   await assertFails(get(ref(rel(), 'presence/c1')));                                       // expired
   await assertFails(get(ref(rel(), 'progress/c1')));
+});
+test('the relief page records its visit the way relief.js does it', async () => {
+  await startRelief('ABCDEFGJ');
+  const r = rel(), p = 'reliefUses/ABCDEFGJ/relief1', now = Date.now();
+  await assertFails(update(ref(r, p), { last: now }));                                   // first visit: nothing to update yet
+  await assertSucceeds(set(ref(r, p), { first: now, last: now, dev: 'Edge on Windows' }));
+  await assertSucceeds(update(ref(r, p), { last: now + 60000 }));                         // heartbeat
 });

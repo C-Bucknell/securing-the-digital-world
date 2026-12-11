@@ -13,6 +13,9 @@ let user = null, access = null, unsub = [], tab = 'classes', screen = '';
 showDemoBanner();
 const clearSubs = () => { unsub.forEach(u => u()); unsub = []; };
 
+const RELIEF_PAD = 10 * 60000;             // relief links work 10 minutes either side of the lesson
+const RELIEF_KEEP = 7 * 24 * 3600000;      // ended relief codes are kept (with their usage) for a week
+const reliefCleaning = new Set();
 const tm = t => new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
 // Relief link with the code built in: the relief page starts straight away.
 const reliefUrl = code => new URL(link('relief.html', { code }), location.href).href;
@@ -208,27 +211,31 @@ function openClass(cid, classTab = 'overview') {
     // Relief codes: a one-day code that lets a relief teacher lead one lesson, without seeing any student data.
     const reliefCard = () => {
       const now = backend.now();
-      const codes = Object.entries(cls.relief || {}).filter(([, r]) => r.expires > now).sort((a, b) => a[1].from - b[1].from);
+      // Ended codes stay listed for a week (so you can check when they were used), then are deleted when you open the class.
+      const codes = Object.entries(cls.relief || {}).filter(([, r]) => r.expires > now - RELIEF_KEEP).sort((a, b) => a[1].from - b[1].from);
       const ready = LESSONS.filter(l => l.ready);
-      const days = [0, 1, 2, 3, 4, 5, 6, 7].map(n => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; })
-        .filter((d, n) => n < 2 || (d.getDay() !== 0 && d.getDay() !== 6)).slice(0, 7);
+      const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = new Date(now), last = new Date(now); last.setDate(last.getDate() + 14); // two school weeks ahead (the rules allow up to 15 days)
+      const times = []; for (let m = 7 * 60; m <= 18 * 60; m += 5) times.push(m);
+      const timeOpts = sel => times.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${esc(tm(new Date(2000, 0, 1, Math.floor(m / 60), m % 60)))}</option>`).join('');
       const dayName = d => d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
-      const when = r => `${dayName(new Date(r.from))}, ${tm(r.from)}–${tm(r.expires + 1000)}`;
+      const when = r => `${dayName(new Date(r.start || r.from))}, ${tm(r.start || r.from)}–${tm(r.end || r.expires + 1000)}`;
       return `<div class="card"><h2>Relief codes</h2>
         <p class="muted small">Away? Make a code for the relief teacher. Students do the lesson <b>self-paced</b>, so the relief teacher doesn't teach or project anything. It works only on the day and between the times you set. They click the link in the instructions (it has the code built in), or go to <b>${esc(origin)}relief.html</b> and type the code.
           They see what to tell the class and a grid of each student (alias and school login, to check against the roll) against each screen of the lesson: done, working on now, or not yet. They can switch to another self-paced lesson if needed.
           They never see answers, notes, attendance or answer keys. Tip: set <b>Answers</b> to Released if students should see right or wrong.</p>
         ${codes.length ? `<table class="prog"><tr><th>Code</th><th>Lesson</th><th>When</th><th>Used</th><th></th></tr>${codes.map(([code, r]) => {
           const l = LESSONS.find(x => x.id === r.lid) || {};
-          return `<tr><td class="mono"><b>${esc(code)}</b></td><td>${l.n}. ${esc(l.title || r.lid)}</td><td>${esc(when(r))}</td><td class="small" data-relief-uses="${esc(code)}"><span class="muted">…</span></td>
-            <td><a class="small" href="${esc(reliefUrl(code))}" target="_blank" rel="noopener">Open link</a> <button class="small ghost" data-relief-copy="${esc(code)}">Copy instructions</button> <button class="small ghost" data-relief-cancel="${esc(code)}">Cancel code</button></td></tr>`; }).join('')}</table>` : ''}
+          return `<tr><td class="mono"><b>${esc(code)}</b></td><td>${l.n}. ${esc(l.title || r.lid)}</td><td>${esc(when(r))}${r.expires <= now ? ' <b class="muted">· Ended</b>' : ''}</td><td class="small" data-relief-uses="${esc(code)}"><span class="muted">…</span></td>
+            <td>${r.expires > now ? `<a class="small" href="${esc(reliefUrl(code))}" target="_blank" rel="noopener">Open link</a> <button class="small ghost" data-relief-copy="${esc(code)}">Copy instructions</button> <button class="small ghost" data-relief-cancel="${esc(code)}">Cancel code</button>`
+              : `<button class="small ghost" data-relief-cancel="${esc(code)}">Remove</button>`}</td></tr>`; }).join('')}</table>` : ''}
         <div class="row" style="gap:10px;align-items:flex-end;margin-top:8px">
           <div><label>Lesson</label><select id="rlLesson">${ready.map(l => `<option value="${l.id}">${l.n}. ${esc(l.title)}</option>`).join('')}</select></div>
-          <div><label>Day</label><select id="rlDay">${days.map(d => `<option value="${d.getTime()}">${esc(dayName(d))}</option>`).join('')}</select></div>
-          <div><label>From</label><input type="time" id="rlFrom" value="08:30" step="300"></div>
-          <div><label>To</label><input type="time" id="rlTo" value="15:30" step="300"></div>
+          <div><label>Date</label><input type="date" id="rlDay" value="${ymd(today)}" min="${ymd(today)}" max="${ymd(last)}"></div>
+          <div><label>Lesson starts</label><select id="rlFrom">${timeOpts(8 * 60 + 30)}</select></div>
+          <div><label>Lesson ends</label><select id="rlTo">${timeOpts(8 * 60 + 35)}</select></div>
           <div><button id="rlMake">Make relief code</button></div></div>
-        <p class="muted small" style="margin:4px 0 0">Set the times to the lesson, with a few minutes either side. The link stops working outside them.</p>
+        <p class="muted small" style="margin:4px 0 0">Set the lesson's start and end times. The link works from ${RELIEF_PAD / 60000} minutes before the start until ${RELIEF_PAD / 60000} minutes after the end, and not at any other time.</p>
         <label>Note for the relief teacher <span class="muted">(optional – e.g. seating, who to watch, early finishers)</span></label>
         <textarea id="rlNote" rows="2" maxlength="600" placeholder="Don't include student names or personal details."></textarea>
         <div id="rlMsg"></div></div>`;
@@ -236,7 +243,7 @@ function openClass(cid, classTab = 'overview') {
     const reliefText = code => {
       const url = reliefUrl(code);
       const r = (cls.relief || {})[code]; const l = LESSONS.find(x => x.id === r.lid) || {};
-      return `Relief lesson for ${cls.name}: ${l.n}. ${l.title}\n\nStudents work through this lesson on their own devices, at their own pace. You don't need to teach it or project anything.\n\n1. On any computer, open this link: ${url}\n2. Read out "What to tell the class".\n3. Keep an eye on the grid: it shows how far each student has got and who hasn't started.\n\nIf the link doesn't open, go to ${origin}relief.html and type the relief code: ${code}\n\nPlease don't forward the link: it shows student logins. It works on ${new Date(r.from).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${tm(r.from)} to ${tm(r.expires + 1000)} only.`;
+      return `Relief lesson for ${cls.name}: ${l.n}. ${l.title}\n\nStudents work through this lesson on their own devices, at their own pace. You don't need to teach it or project anything.\n\n1. On any computer, open this link: ${url}\n2. Read out "What to tell the class".\n3. Keep an eye on the grid: it shows how far each student has got and who hasn't started.\n\nIf the link doesn't open, go to ${origin}relief.html and type the relief code: ${code}\n\nPlease don't forward the link: it shows student logins. It works on ${new Date(r.from).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${tm(r.from)} to ${tm(r.expires + 1000)} only${r.start ? ` (the lesson is ${tm(r.start)} to ${tm(r.end)})` : ''}.`;
     };
     // Answers menu: Hidden (none shown), Released (all shown) or "Some shown" (revealed one by one while leading).
     const answersMenu = lid => {
@@ -301,13 +308,17 @@ function openClass(cid, classTab = 'overview') {
       if (s.value === 'locked' && live && live.lessonId === s.dataset.lesson) upd.live = null;
       backend.update('classes/' + cid, upd);
     });
+    // Picking the start time moves the end time to 5 minutes later, so it's quick to find the right end time.
+    $('#rlFrom').onchange = () => { const to = $('#rlTo'), v = Math.min(+$('#rlFrom').value + 5, 18 * 60); to.value = String(v); };
     $('#rlMake').onclick = async () => {
-      const mins = v => { const [h, m] = (v || '').split(':').map(Number); return h * 60 + m; };
-      const day = +$('#rlDay').value, f = mins($('#rlFrom').value), t = mins($('#rlTo').value);
-      if (!(t > f)) { $('#rlMsg').innerHTML = '<div class="feedback bad">The "To" time must be after the "From" time.</div>'; return; }
-      const d0 = new Date(day), at = m => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), Math.floor(m / 60), m % 60).getTime();
-      const lid = $('#rlLesson').value, from = at(f), expires = at(t) - 1000;
-      if (expires <= backend.now()) { $('#rlMsg').innerHTML = '<div class="feedback bad">That time has already passed today.</div>'; return; }
+      const [y, mo, dd] = ($('#rlDay').value || '').split('-').map(Number), f = +$('#rlFrom').value, t = +$('#rlTo').value;
+      const bad = m => { $('#rlMsg').innerHTML = `<div class="feedback bad">${m}</div>`; };
+      if (!y || !mo || !dd) return bad('Choose a date.');
+      if (!(t > f)) return bad('The lesson must end after it starts.');
+      const at = m => new Date(y, mo - 1, dd, Math.floor(m / 60), m % 60).getTime();
+      const lid = $('#rlLesson').value, start = at(f), end = at(t), from = start - RELIEF_PAD, expires = end + RELIEF_PAD - 1000;
+      if (expires <= backend.now()) return bad('That lesson has already finished.');
+      if (expires > backend.now() + 1296000000) return bad('Relief codes can be made up to two weeks ahead.');
       const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code, tries = 0;
       do { code = Array.from(crypto.getRandomValues(new Uint32Array(8)), n => A[n % A.length]).join(''); tries++; }
@@ -321,12 +332,17 @@ function openClass(cid, classTab = 'overview') {
         const roster = Object.fromEntries(Object.entries(members).map(([u, m]) => [u, { a: String(m.alias || 'Student').slice(0, 30), e: String(friendlyLogin(m.email || '') || '').slice(0, 120) }]));
         try { await backend.set('reliefData/' + code, { ...(note ? { note } : {}), roster }); }
         catch (e) { await backend.remove('reliefCodes/' + code).catch(() => {}); throw e; } // don't leave a half-made code
-        const upd = { [`relief/${code}`]: { lid, from, expires } };
+        const upd = { [`relief/${code}`]: { lid, from, expires, start, end } };
         // Relief lessons are self-paced, so students must be able to open the lesson without a teacher leading it.
         if (lessonState((cls.lessons || {})[lid]) !== 'open') upd['lessons/' + lid] = 'open';
         await backend.update('classes/' + cid, upd);
       } catch (e) { console.error(e); $('#rlMsg').innerHTML = '<div class="feedback bad">The code couldn\'t be made. Check your connection and try again.</div>'; }
     };
+    Object.entries(cls.relief || {}).filter(([code, r]) => r.expires <= backend.now() - RELIEF_KEEP && !reliefCleaning.has(code)).forEach(async ([code]) => {
+      reliefCleaning.add(code); // the page redraws on every change, so don't start the same clean-up twice
+      await backend.remove(`classes/${cid}/relief/${code}`).catch(() => {});
+      for (const p of ['reliefUses/', 'reliefData/', 'reliefCodes/']) await backend.remove(p + code).catch(() => {});
+    });
     app.querySelectorAll('[data-relief-cancel]').forEach(b => b.onclick = async () => {
       const code = b.dataset.reliefCancel;
       for (const p of ['reliefUses/', 'reliefData/', 'reliefCodes/']) await backend.remove(p + code).catch(() => {});

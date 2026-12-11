@@ -23,7 +23,7 @@ function showCode(msg = '') {
   const pre = '';
   app.innerHTML = `<div class="card" style="max-width:560px;margin:30px auto">
     <h2>Relief lesson</h2>
-    <p>Type the relief code from the class teacher. It works on one day only.</p>
+    <p>Type the relief code from the class teacher. It works only on the day and at the times they set.</p>
     <label>Relief code</label><input id="code" class="code" type="text" maxlength="8" autocomplete="off" value="${esc(pre)}" style="text-transform:uppercase;letter-spacing:4px">
     <button id="go" style="width:100%;margin-top:14px">Start</button>
     ${msg ? `<div class="feedback bad">${esc(msg)}</div>` : ''}
