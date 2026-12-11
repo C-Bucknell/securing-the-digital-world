@@ -10,6 +10,7 @@
 //   spotlight              – a Think/Pair/Share answer the teacher put on the board
 // }
 import { esc } from './ui.js';
+import { PLAYS, playSummary } from './minigames.js';
 
 export const fmt = s => String(s || '').replace(/\[\[(.+?)\]\]/g, '<span class="red">$1</span>');
 const plain = s => String(s || '').replace(/\[\[(.+?)\]\]/g, '$1');
@@ -18,12 +19,12 @@ const LETTERS = 'ABCD';
 
 export const TYPE_NAMES = {
   slide: 'Notes', reveal: 'Reveal cards', quick: 'Quick check', sort: 'Sort it', order: 'Put it in order', spot: 'Spot it',
-  path: 'Choose a path', sim: 'Simulator', tps: 'Think · Pair · Share', notes: 'Notes check', exit: 'Exit ticket', game: 'Game',
+  path: 'Choose a path', sim: 'Simulator', tps: 'Think · Pair · Share', notes: 'Notes check', exit: 'Exit ticket', game: 'Game', play: 'Game',
 };
 
 // Screens where students give an answer the teacher can see.
 export function takesResponse(s) {
-  return ['quick', 'sort', 'order', 'spot', 'path', 'tps', 'notes', 'exit'].includes(s.type) || (s.type === 'sim' && !!s.task);
+  return ['quick', 'sort', 'order', 'spot', 'path', 'tps', 'notes', 'exit', 'play'].includes(s.type) || (s.type === 'sim' && !!s.task);
 }
 // Screens whose answers can be auto-marked against a key.
 export function hasKey(s) {
@@ -245,12 +246,14 @@ R.exit = (el, s, ctx) => {
 export const GAMES = {
   'packet-puzzle': { name: 'Packet Puzzle', solo: 'The solo version runs on your own device, one round at a time.' },
   'phish-or-legit': { name: 'Phish or Legit', solo: 'The solo version gives you 15 messages on your own device. Nothing is saved.' },
+  'xor-vault': { name: 'XOR Vault', dir: 'race', solo: 'The solo version opens all six vaults on your own device. Nothing is saved.' },
+  'code-breakers': { name: 'Code Breakers', dir: 'race', solo: 'The solo version gives you all four intercepts on your own device. Nothing is saved.' },
 };
 R.game = (el, s, ctx) => {
   const kind = s.game || 'packet-puzzle', info = GAMES[kind];
   // A game started on another screen (a different game) doesn't count here.
   const g = ctx.game && (ctx.game.kind || 'packet-puzzle') === kind ? ctx.game : null;
-  const url = (page, q) => { const u = ctx.link(`games/${kind}/` + page); return u + (u.includes('?') ? '&' : '?') + q; };
+  const url = (page, q) => { const u = ctx.link(`games/${info.dir || kind}/` + page); return u + (u.includes('?') ? '&' : '?') + q + (info.dir && q === 'solo' ? '&kind=' + kind : ''); };
   let action = '';
   if (ctx.role === 'teacher') {
     action = g && g.code
@@ -271,6 +274,9 @@ R.game = (el, s, ctx) => {
 };
 
 /* ---------- simulators ---------- */
+// In-lesson games (see minigames.js).
+R.play = (el, s, ctx) => (PLAYS[s.play] || R.slide)(el, s, ctx);
+
 const SIMS = {};
 SIMS.none = () => {}; // text-answer tasks that need no simulator
 SIMS.caesar = (el, s, ctx) => {
@@ -455,6 +461,8 @@ export function summarise(s, results, key, names = {}) {
       if (s.type === 'sim') detail = locked.map(([uid, r]) => `<div class="small">${nm(uid)}: <b>${esc(r.v)}</b></div>`).join('');
       return `${key != null ? `<p><b>${pct(right, n)}%</b> fully correct (${right} of ${n})</p>` : '<p class="muted small">Answer key not loaded.</p>'}${detail}${count}`;
     }
+    case 'play':
+      return rows.map(([uid, r]) => `<div class="small">${nm(uid)}: <b>${esc(playSummary(s, r.v))}</b>${r.locked ? ' ✔' : ''}</div>`).join('') + count;
     case 'path': {
       const ends = {}; rows.forEach(([, r]) => { const last = (r.v || []).slice(-1)[0]; const e = s.nodes[last] && s.nodes[last].end; if (e) ends[e] = (ends[e] || 0) + 1; });
       return `<p class="small">Good ${ends.good || 0} · Better ${ends.ok || 0} · Poor ${ends.bad || 0}</p>${count}`;

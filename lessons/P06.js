@@ -57,13 +57,13 @@ export default {
       task: { prompt: 'XOR the letter H (0100 1000) with the key 0000 1111. Which letter do you get?' },
     },
     {
-      id: 'vault', type: 'sim', sim: 'none', title: 'XOR Vault', group: 'Pairs', minutes: 12,
-      intro: `The vault's 4-letter codeword was XOR'd with the key <b>0000 1111</b>. XOR each byte with the key, convert the result to a number, then to a letter.
-        <table class="lesson-table"><tr><th>Byte 1</th><th>Byte 2</th><th>Byte 3</th><th>Byte 4</th></tr>
-        <tr><td>0101 1100</td><td>0100 1110</td><td>0100 1001</td><td>0100 1010</td></tr></table>
-        <p class="muted">ASCII: A=65 … Z=90. First pairs to open the vault show the class how.</p>`,
-      task: { prompt: 'What is the codeword?' },
-      teacher: 'Paper version: the six XOR Vault sheets in the Lesson 5 printables. Extension: XOR your initials with key 0011 0011 and swap with another pair.',
+      id: 'vault', type: 'game', game: 'xor-vault', title: 'XOR Vault Live', group: 'Pairs', minutes: 12,
+      steps: ['Open the game – your alias is filled in for you. One device per pair is enough.',
+        'Each vault shows the bytes of a codeword that was XOR\'d with a key. Click the result bits to XOR each byte with the key.',
+        'Turn each result into a number, then a letter (A = 65 … Z = 90), and type the codeword.',
+        'Six vaults. The first three pairs to open each vault earn bonus points. Vault 6 has no key – you\'ll need to find it.'],
+      watch: 'Same bits give 0, different bits give 1. Check the place values: 128 64 32 16 8 4 2 1.',
+      teacher: 'Click Start XOR Vault game, then Start the game on the dashboard once pairs are in. All six vaults open at once. Show answers on the dashboard reads them from the teacher-only answer keys. Paper version: the six XOR Vault sheets in the printables. Extension: XOR your initials with key 0011 0011 and swap with another pair.',
     },
     {
       id: 'spot-https', type: 'spot', title: 'Spot it: who can read it now?', group: 'Pairs', minutes: 3, scene: 'cafe',

@@ -200,3 +200,26 @@ table.relief-grid th, table.relief-grid td { padding: 6px 4px; text-align: cente
 table.relief-grid td:first-child, table.relief-grid th:first-child { text-align: left; padding-left: 8px; }
 table.relief-grid td:last-child { text-align: left; }
 .lesson-card .intro { margin: 0 0 1em; }
+
+/* ---------- in-lesson games (minigames.js) */
+.lab { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.lab-left { flex: 1 1 360px; } .lab-right { flex: 0 1 340px; text-align: center; }
+.lab input#pw { font-family: var(--mono); font-size: 1.3em; width: 100%; }
+.lab-facts { margin: 8px 0; min-height: 26px; }
+.lab-time { font-size: 1.15em; margin-top: 4px; }
+.crack-clock { width: 100%; max-width: 320px; } .crack-clock .hand { transition: all .4s ease; }
+ul.goals { list-style: none; padding: 0; } ul.goals li { padding: 6px 8px; border-radius: 8px; margin: 4px 0; background: #f2f6f9; }
+ul.goals li.done { background: #e3f3e4; color: var(--green); font-weight: 700; } ul.goals li.just { animation: pop .6s ease; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+.crack-order li span.small { margin-left: auto; margin-right: 10px; }
+.sd { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.sd-feed { flex: 1 1 420px; display: flex; flex-direction: column; gap: 8px; }
+.sd-post { display: flex; gap: 12px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
+.sd-post:hover { border-color: var(--teal); } .sd-icon { font-size: 1.8em; line-height: 1; }
+.sd-post.hit { border-color: var(--amber); background: #fff8ea; } .sd-post.miss { opacity: .6; } .sd-post.missed { border-color: var(--red); border-style: dashed; }
+.sd-fix { margin-top: 8px; } .sd-fix button.right { background: var(--green); color: #fff; } .sd-fix button.wrong { background: var(--red); color: #fff; }
+.sd-card { flex: 0 1 320px; background: var(--navy); color: #fff; border-radius: 12px; padding: 14px 16px; position: sticky; top: 10px; }
+.sd-card h3 { margin-top: 0; font-size: 1.05em; } .sd-card .muted { color: #9fb3c8; }
+.sd-clue { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid #23415f; }
+.sd-clue.on span { color: var(--amber); font-weight: 700; }
+.sd-card h3 { color: #fff; }

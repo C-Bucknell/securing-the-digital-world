@@ -274,14 +274,16 @@ function drawTab() {
   }
 }
 
-// Starts a class game from a game screen. Each game keeps its own codes (ppGames/ or polGames/).
+// Starts a class game from a game screen. Each game keeps its own codes (ppGames/, polGames/ or raceGames/).
+const RACES = ['xor-vault', 'code-breakers'];
 async function startGame(kind = 'packet-puzzle') {
-  const root = kind === 'phish-or-legit' ? 'polGames/' : 'ppGames/';
+  const root = kind === 'phish-or-legit' ? 'polGames/' : RACES.includes(kind) ? 'raceGames/' : 'ppGames/';
   const L4 = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code, tries = 0;
   do { code = Array.from({ length: 4 }, () => L4[Math.floor(Math.random() * L4.length)]).join(''); tries++; }
   while ((await backend.get(root + code).catch(() => null)) && tries < 10);
-  const game = kind === 'phish-or-legit'
+  const game = RACES.includes(kind) ? { teacher: user.uid, kind, status: 'lobby', showBoard: true, createdAt: backend.now(), classId: cid }
+    : kind === 'phish-or-legit'
     ? { teacher: user.uid, status: 'lobby', count: 20, showBoard: false, title: cls.name || 'Phish or Legit', createdAt: backend.now(), classId: cid }
     : { teacher: user.uid, status: 'lobby', createdAt: backend.now(), classId: cid };
   await backend.set(root + code, game);

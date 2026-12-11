@@ -367,3 +367,59 @@ test('the relief page records its visit the way relief.js does it', async () => 
   await assertSucceeds(set(ref(r, p), { first: now, last: now, dev: 'Edge on Windows' }));
   await assertSucceeds(update(ref(r, p), { last: now + 60000 }));                         // heartbeat
 });
+
+// ---------------------------------------------------------------- race games: XOR Vault and Code Breakers (raceGames / racePlayers)
+const raceGame = (t, status = 'lobby', extra = {}) => ({ teacher: t, kind: 'xor-vault', status, showBoard: true, createdAt: 1, classId: 'c1', ...extra });
+const racer = (name = 'Agent2') => ({ name, joinedAt: 1 });
+test('active teachers and admins can create race games; students and pending teachers cannot', async () => {
+  await assertSucceeds(set(ref(tA(), 'raceGames/RACE'), raceGame('tA')));
+  await assertSucceeds(set(ref(admin(), 'raceGames/RACF'), { ...raceGame('admin1'), kind: 'code-breakers' }));
+  await assertFails(set(ref(stu(2), 'raceGames/RACG'), raceGame('s2')));
+  await assertFails(set(ref(tPend(), 'raceGames/RACH'), raceGame('tPend')));
+  await assertFails(set(ref(tA(), 'raceGames/RACJ'), raceGame('tB')));                    // must be the creator
+  await assertFails(set(ref(tA(), 'raceGames/RACK'), { ...raceGame('tA'), kind: 'other' }));
+  await assertFails(set(ref(tA(), 'raceGames/RACL'), { ...raceGame('tA'), answer: 'SAFE' })); // nothing extra
+  await assertFails(set(ref(tA(), 'raceGames/rac1'), raceGame('tA')));                    // code must be 4 capital letters
+});
+test('only the race game\'s teacher can start it, release puzzles, end it or delete it', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'raceGames/RACE'), raceGame('tA')));
+  await assertSucceeds(update(ref(tA(), 'raceGames/RACE'), { status: 'live', startedAt: 5, 'released/v1': 5 }));
+  await assertSucceeds(update(ref(tA(), 'raceGames/RACE'), { 'released/v2': 6, showBoard: false }));
+  await assertFails(update(ref(tA(), 'raceGames/RACE'), { status: 'paused' }));
+  await assertFails(update(ref(stu(2), 'raceGames/RACE'), { 'released/v3': 7 }));
+  await assertFails(update(ref(tB(), 'raceGames/RACE'), { status: 'closed' }));
+  await assertSucceeds(update(ref(tA(), 'raceGames/RACE'), { status: 'closed', endedAt: 9 }));
+  await assertSucceeds(remove(ref(tA(), 'raceGames/RACE')));
+});
+test('students join and play race games as themselves only', async () => {
+  const t0 = Date.now();
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'raceGames/RACE'), raceGame('tA', 'live', { released: { v1: t0 } })));
+  await assertSucceeds(set(ref(stu(2), 'racePlayers/RACE/s2'), racer()));
+  await assertSucceeds(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'tries/v1': 1 }));
+  await assertSucceeds(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v1': t0 + 1000 }));
+  await assertFails(set(ref(stu(2), 'racePlayers/RACE/s3'), racer('Agent3')));          // not as a classmate
+  await assertFails(update(ref(stu(3), 'racePlayers/RACE/s2'), { 'solved/v1': t0 + 2 }));
+  await assertFails(set(ref(stu(2), 'racePlayers/NONE/s2'), racer()));                  // no such game
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { name: 'x'.repeat(30) }));
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { score: 9999 }));       // scores are worked out, never stored
+  await assertSucceeds(get(ref(stu(3), 'racePlayers/RACE')));                           // leaderboard: players can read the game
+});
+test('a race solve time cannot be faked: only released puzzles, not in the future, not changed later', async () => {
+  const t0 = Date.now();
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'raceGames/RACE'), raceGame('tA', 'live', { released: { v1: t0 } })));
+  await assertSucceeds(set(ref(stu(2), 'racePlayers/RACE/s2'), racer()));
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v2': t0 + 5 }));          // v2 not released yet
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v1': t0 + 3600000 }));    // in the future
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v1': t0 - 600000 }));     // before it opened
+  await assertSucceeds(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v1': t0 + 10 }));
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'solved/v1': t0 + 1 }));          // can't move an earlier time
+  await assertFails(update(ref(stu(2), 'racePlayers/RACE/s2'), { 'tries/v2': 1 }));                // tries only on released puzzles
+});
+test('players cannot change a closed race game; the teacher can remove a player', async () => {
+  await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'raceGames/RACE'), raceGame('tA', 'live', { released: { v1: 1 } })));
+  await assertSucceeds(set(ref(stu(2), 'racePlayers/RACE/s2'), racer()));
+  await assertFails(remove(ref(tB(), 'racePlayers/RACE/s2')));
+  await assertSucceeds(remove(ref(tA(), 'racePlayers/RACE/s2')));
+  await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'raceGames/RACE'), { status: 'closed' }));
+  await assertFails(set(ref(stu(2), 'racePlayers/RACE/s2'), racer()));
+});

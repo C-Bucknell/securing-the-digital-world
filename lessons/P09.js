@@ -32,11 +32,13 @@ export default {
       teacher: 'T is the most common ciphertext letter, so T = E, a shift of 15. Slider shift 11 decodes it.',
     },
     {
-      id: 'codebreakers', type: 'sim', sim: 'caesar', shift: 1, title: 'Code Breakers: the intercept', group: 'Pairs', minutes: 8,
-      intro: `Intercepted from a rival agency: <b>AOL ZLJYLA TLLAPUN PZ HA AOL LHZA NHAL HA ZLCLU</b><br>
-        Count the letters. Which is most common? Assume it stands for E, work out the shift, then decode.`,
-      task: { prompt: 'What does the intercepted message say?' },
-      teacher: 'L appears 10 times, so L = E: a shift of 7. Slider shift 19 decodes it. Excel extension: students who finish build a COUNTIF letter-frequency table.',
+      id: 'codebreakers', type: 'game', game: 'code-breakers', title: 'Code Breakers Live', group: 'Pairs', minutes: 12,
+      steps: ['Open the game – your alias is filled in for you. One device per pair is enough.',
+        'Your teacher releases intercepted messages one at a time. The faster you crack each one, the more points you get.',
+        'Use the letter-frequency chart: the most common letter is probably E. Work out the shift, then decode.',
+        'The last intercept isn\'t a Caesar shift – every letter is swapped for a different one. Use the chart and common words like THE.'],
+      watch: 'A long message gives a more reliable frequency count than a short one.',
+      teacher: 'Click Start Code Breakers game, then Start the game on the dashboard (it releases intercept 1). Release the next intercept when most pairs have cracked the current one. Show answers on the dashboard reads them from the teacher-only answer keys. Excel extension: students who finish build a COUNTIF letter-frequency table.',
     },
     {
       id: 'vig', type: 'slide', title: 'The Vigenère cipher', note: 'N2',

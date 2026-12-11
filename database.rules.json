@@ -388,6 +388,73 @@
           }
         }
       }
+    },
+    "raceGames": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && (root.child('teachers/' + auth.uid + '/status').val() === 'active' || (auth.uid === 'RZNJbGMHzNYT6bGfl8LxgJbXnby2' || root.child('roles/owners/' + auth.uid).exists() || root.child('roles/admins/' + auth.uid).exists()))) || (data.exists() && data.child('teacher').val() === auth.uid))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['teacher', 'kind', 'status', 'createdAt']) && newData.child('teacher').val() === auth.uid)",
+        "teacher": {
+          ".validate": "newData.isString()"
+        },
+        "kind": {
+          ".validate": "newData.val() === 'xor-vault' || newData.val() === 'code-breakers'"
+        },
+        "status": {
+          ".validate": "newData.val() === 'lobby' || newData.val() === 'live' || newData.val() === 'closed'"
+        },
+        "showBoard": {
+          ".validate": "newData.isBoolean()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "startedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "endedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "classId": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "released": {
+          "$pid": {
+            ".validate": "$pid.matches(/^[a-z][0-9]{1,2}$/) && newData.isNumber()"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "racePlayers": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && root.child('raceGames').child($code).exists() && ((auth.uid === $uid && root.child('raceGames').child($code).child('status').val() !== 'closed') || root.child('raceGames').child($code).child('teacher').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['name', 'joinedAt'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+          },
+          "joinedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "solved": {
+            "$pid": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000 && root.child('raceGames').child($code).child('released').child($pid).exists() && newData.val() >= root.child('raceGames').child($code).child('released').child($pid).val() - 60000 && (!data.exists() || data.val() === newData.val())"
+            }
+          },
+          "tries": {
+            "$pid": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && root.child('raceGames').child($code).child('released').child($pid).exists()"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

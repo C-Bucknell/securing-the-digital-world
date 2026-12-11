@@ -35,9 +35,16 @@ export default {
         <p>A [[password manager]] creates and remembers a different strong password for every account – so credential stuffing doesn't work.</p>`,
     },
     {
-      id: 'crack', type: 'sim', sim: 'crack', title: 'Password Lab', group: 'Pairs', minutes: 6,
-      intro: 'Change the length and the character types. Which change makes the biggest difference – adding a symbol, or adding four more letters? Record two results in your notes.',
-      teacher: 'Point out: going from 8 to 12 lowercase letters beats adding symbols to an 8-character password.',
+      id: 'crack', type: 'play', play: 'crack-clock', title: 'Password Lab: the crack clock', group: 'Pairs', minutes: 6,
+      intro: 'Try made-up passwords and watch how long a computer guessing 10 billion passwords a second would take. Reach as many goals as you can, and record two results in your notes.',
+      teacher: 'Point out: going from 8 to 12 lowercase letters beats adding symbols to an 8-character password, and common words fall to a dictionary attack however many symbols they have. Students must never type real passwords: nothing typed is saved, only which goals they reached.',
+    },
+    {
+      id: 'crack-order', type: 'play', play: 'crack-order', title: 'Password Lab: crack order', group: 'Pairs', minutes: 4,
+      instructions: 'Put these passwords in order: fastest to crack at the top, slowest at the bottom. Then check.',
+      passwords: ['Gx7#qL2v', 'P@ssw0rd!', 'kayak lemon tundra', 'zqxwvbnm', 'Gx7#qL2v9!Ab', 'Tiger2012'],
+      good: 'Length beats complexity, and real words fall to a dictionary attack.',
+      teacher: 'Order: P@ssw0rd! and Tiger2012 (instant – dictionary words with predictable swaps, either order), zqxwvbnm (seconds), Gx7#qL2v (days), Gx7#qL2v9!Ab (millions of years), kayak lemon tundra (slowest – longest). The surprise: the all-lowercase passphrase beats the random 12-character password because it is longer.',
     },
     {
       id: 'qc-strong', type: 'quick', title: 'Quick check',
@@ -45,7 +52,7 @@ export default {
       options: ['P@ssw0rd!', 'Tiger2012', 'tractor violin puddle orbit', 'qwertyuiop'],
     },
     {
-      id: 'path-mfa', type: 'path', title: 'Is a strong password enough?', group: 'Pairs', minutes: 4,
+      id: 'path-mfa', type: 'path', title: 'Password Lab finale: the bank transfer', group: 'Pairs', minutes: 4,
       start: 'start',
       nodes: {
         start: { text: 'An attacker has guessed your bank password. They try to log in and transfer $2,000. Your bank account has MFA turned on – it texts a one-time code to your phone. What happens?',
