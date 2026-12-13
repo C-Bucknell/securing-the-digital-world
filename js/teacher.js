@@ -124,6 +124,8 @@ function showHome() {
   // teacher.html?c=<class> opens that class (the lead view links back here).
   const want = new URLSearchParams(location.search).get('c');
   if (want) { if (screen !== 'class') openClass(want); return; }
+  // teacher.html?tab=admin is the Administration tab, so Back, Forward and refresh keep the tab you were on.
+  tab = new URLSearchParams(location.search).get('tab') === 'admin' && access.isAdmin ? 'admin' : 'classes';
   screen = 'home';
   clearSubs();
   app.innerHTML = `<div class="tabs">
@@ -131,7 +133,11 @@ function showHome() {
       ${access.isAdmin ? `<button class="tab ${tab === 'admin' ? 'on' : ''}" data-t="admin">Administration</button>` : ''}
       <a class="btn ghost small" href="${link('unit-plan.html')}" target="_blank" style="margin-left:auto;align-self:center">📘 Unit plan</a>
     </div><div id="body" class="card"></div>`;
-  app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; showHome(); });
+  app.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    if (b.dataset.t === tab) return;
+    history.pushState({ home: true }, '', link('teacher.html', b.dataset.t === 'admin' ? { tab: 'admin' } : {}));
+    showHome();
+  });
   if (tab === 'admin' && access.isAdmin) renderAdmin(); else renderClasses();
 }
 
