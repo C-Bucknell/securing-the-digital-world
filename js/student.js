@@ -29,6 +29,12 @@ function route() {
   document.getElementById('signout').onclick = () => backend.signOut();
   const pending = sessionStorage.getItem('sdw-pending-join');
   if (pending) { sessionStorage.removeItem('sdw-pending-join'); return showAlias(pending); }
+  // index.html?c=<class> (the lesson page's "Mission map" links) opens that class's mission map.
+  const want = new URLSearchParams(location.search).get('c');
+  if (want && /^[-\w]{1,40}$/.test(want)) {
+    backend.get('studentClasses/' + user.uid + '/' + want).then(ok => ok ? openClass(want) : showMyClasses()).catch(() => showMyClasses());
+    return;
+  }
   showMyClasses();
 }
 

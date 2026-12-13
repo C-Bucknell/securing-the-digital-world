@@ -68,12 +68,12 @@ function draw() {
   if (state === 'locked' || (state === 'led' && !live())) {
     app.dataset.layout = '';
     app.innerHTML = state === 'locked'
-      ? `<div class="card">Your teacher hasn't opened this mission yet. <a href="${link('index.html')}">Back to the mission map</a></div>`
-      : `<div class="card"><h2>Waiting for your teacher</h2><p>This mission runs when your teacher leads it. Keep this page open and it will start when they do.</p><p><a href="${link('index.html')}">Back to the mission map</a></p></div>`;
+      ? `<div class="card">Your teacher hasn't opened this mission yet. <a href="${link('index.html', { c: cid })}">Back to the mission map</a></div>`
+      : `<div class="card"><h2>Waiting for your teacher</h2><p>This mission runs when your teacher leads it. Keep this page open and it will start when they do.</p><p><a href="${link('index.html', { c: cid })}">Back to the mission map</a></p></div>`;
     shown = ''; return;
   }
   const info = lessonInfo(lid);
-  sub.textContent = `${cls.name} · Mission ${info.n} · ${lesson.title}`;
+  sub.innerHTML = `<a href="${link('index.html', { c: cid })}" title="Back to the mission map" style="color:inherit">${esc(cls.name)}</a> · Mission ${info.n} · ${esc(lesson.title)}`;
   const L = live();
   const i = current();
   const key = L ? `live:${i}` : `self:${i}`;
@@ -81,7 +81,7 @@ function draw() {
   if (app.dataset.layout !== layout) {
     app.dataset.layout = layout;
     app.innerHTML = L
-      ? `<div class="player live"><div id="bar"></div><div class="card lesson-card" id="screen"></div><div id="foot"></div></div>`
+      ? `<div class="player live"><a class="btn small-btn back-btn" href="${link('index.html', { c: cid })}">← Mission map</a><div id="bar"></div><div class="card lesson-card" id="screen"></div><div id="foot"></div></div>`
       : `<div class="player self"><aside class="card screen-list" id="list"></aside><div class="self-main"><div id="bar"></div><div class="card lesson-card" id="screen"></div>
           <div class="navrow"><button class="ghost" id="prev">◀ Previous</button><span class="muted" id="pos"></span><button id="next">Next ▶</button></div></div></div>`;
     shown = '';
@@ -155,7 +155,7 @@ function setupNotes() {
 function drawList() {
   const list = app.querySelector('#list');
   const seen = prog.seen || {};
-  list.innerHTML = `<h3>Mission ${lessonInfo(lid).n} · self-paced</h3>
+  list.innerHTML = `<a class="btn small-btn back-btn" href="${link('index.html', { c: cid })}">← Mission map</a><h3>Mission ${lessonInfo(lid).n} · self-paced</h3>
     <p class="muted small">Work through it at your own pace. If your teacher starts leading this lesson, your screen will follow them.</p>
     ${lesson.screens.map((s, i) => `<button class="sl ${i === idx ? 'here' : seen[s.id] ? 'seen' : ''}" data-i="${i}">${i === idx ? '▶' : seen[s.id] ? '✔' : ''} ${i + 1} ${esc(s.title)}${s.note ? ' · ' + esc(s.note) : ''}</button>`).join('')}
     ${prog.done ? '<div class="feedback ok">Mission complete ✔</div>' : ''}`;

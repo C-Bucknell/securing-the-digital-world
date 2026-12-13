@@ -238,3 +238,4 @@ table.grid-ov td.sum { text-align: center; color: var(--grey); padding: 0 6px; }
 table.grid-ov tr.tot td { border-top: 2px solid var(--line); padding-top: 4px; font-weight: 700; }
 ul.flags li { margin: 4px 0; }
 .lead-tabs .back-btn { background: var(--navy2); color: #fff; margin-right: 8px; }
+.player .back-btn { background: var(--navy2); color: #fff; margin-bottom: 10px; }
