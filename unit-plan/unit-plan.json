@@ -65,22 +65,22 @@
   ],
   "otherEvidence": [
     "**Diagnostic:** each lesson opens with a Think · Pair · Share or recall question (Lesson 1 \"Unlock this!\"; Lesson 6 recall quiz) to find starting points and misconceptions (e.g. \"a complex password is always a strong one\", \"encryption hides that a message was sent\").",
-    "**Embedded checks every lesson:** quick checks, sorting and ordering activities, spot-it activities and choose-a-path scenarios on the platform. Most are marked instantly for students, and results appear live in the teacher dashboard so misconceptions are addressed on the spot.",
+    "**Embedded checks every lesson:** quick checks, sorting and ordering activities, spot-it activities and choose-a-path scenarios on the platform. Results appear live in the teacher dashboard so misconceptions are addressed on the spot.",
     "**Notes check and exit ticket every lesson:** students complete the red-word blanks in their OneNote framework and answer two exit-ticket questions with a confidence rating; the teacher reviews these in Progress to plan the next lesson.",
     "**Games as evidence:** Encrypt & Ambush (Lesson 4), Packet Puzzle Live (5), XOR Vault (6), Password Lab (8), Code Breakers (9), Stranger Detective (10) and Phish or Legit (11) show who can apply each skill under time pressure; dashboards show per-student results.",
-    "**Formative check (Lesson 7, 30 minutes, not graded):** authentication, encryption and keeping information safe. Feedback is returned at the start of Lesson 8; each student writes one thing to work on at the top of their notes and acts on it in Lessons 8–11.",
+    "**Formative check (Lesson 7, 30 minutes, not graded):** authentication, encryption and keeping information safe. Run in MS Forms. Feedback is returned at the start of Lesson 8; each student writes one thing to work on at the top of their notes and acts on it in Lessons 8–11.",
     "**Monitoring:** the class Progress grid flags students who have missed lessons, score under 50% on marked activities or are often absent, so they can catch up self-paced before the summative.",
     "**Evidence for every goal:** S01 – Build the Rig, hardware sort, Section H; S02 – Packet Puzzle, XOR Vault, Code Breakers, Sections C and D; S03 – authentication sort, inbox hunt, Password Lab, Phish or Legit, Sections A, B and E; D01 – XOR activities and Section C; D06 and C05 – Stranger Detective, privacy sorts, Section F."
   ],
   "taskName": "Securing the Digital World – Summative Test (40 marks)",
   "taskWeight": "weighting TBC",
   "taskConditions": [
-    "In class, Lesson 12 (50 minutes), individually and in silence, on the platform's assessment (or the MS Forms version). Closed book: no notes, OneNote, other tabs or AI tools.",
+    "In class, Lesson 12: a 40-minute test, leaving 5–10 minutes of the lesson for extra time where needed; individually and in silence, in MS Forms. Closed book: no notes, OneNote, other tabs or AI tools.",
     "**Sections:** A Authentication 5 · B Phishing and threats 7 · C Encryption 8 · D Networks 5 · E Passwords 3 · F Digital footprint 4 · G Extended response 5 · H Hardware 3 (19 marks auto-marked, 21 written). VCAA-style whole marks only.",
     "**Outcomes assessed:** S03 (A, B, E), S02 (C, D), D01 (C), D06 and C05 (F), S01 (H). Section G asks students to apply ideas from across the unit; its item is to be finalised with the test paper.",
     "**Standards for success:** written answers are marked against a marking guide for each question that rewards accurate VCAA terms, correct explanation of how and why, and use of the scenario. Results are reported against the Level 8 achievement standard: identifies and describes threats; explains how data is transmitted and secured; selects hardware for tasks; represents text as binary.",
-    "**Access and alternatives:** text-to-speech or a reader, extra time, rest breaks, a separate room and speech-to-text or a scribe are provided according to each student's learning plan; these assess the same knowledge and keep the closed-book conditions. Early finishers attempt the Unbreakable Cipher challenge (not marked).",
-    "**Integrity, feedback and moderation:** the lesson stays teacher-led only so the test can't be opened early; absent students sit a catch-up session. Auto-marked items are checked by the teacher, written answers are marked in the platform (any AI-assisted marking uses a school-approved tool and arrives as drafts for teacher review), a sample is cross-marked by another Year 8 teacher, and feedback is released to students in the platform."
+    "**Access and alternatives (how provisions work in this class):** all work is done on a laptop, so laptop provisions are already met for every student. Extra working time means unfinished class work is finished at home as homework – an allowance, not a punishment. For the summative, the test is 40 minutes, so students with extra working time get 5–10 extra minutes in the lesson. Lessons are designed in short chunks, so separate rest breaks aren't needed. A reader/clarifier isn't used in this class. A small group room isn't available for assessment; if one is requested, the I&E Department arranges it. These keep the same closed-book conditions. Early finishers attempt the Unbreakable Cipher challenge (not marked).",
+    "**Integrity, feedback and moderation:** the lesson stays teacher-led only so the test can't be opened early; absent students sit the test at a time the teacher arranges. MS Forms auto-marks the multiple-choice items and the teacher checks them; the teacher marks the written answers against the marking guide and returns results and feedback to students through MS Forms."
   ],
   "taskDue": "Week 6, Lesson 12 (week of 22 February 2027)",
   "weeks": [
@@ -124,7 +124,7 @@
         "**Representation:** slides read aloud and projected; key words in red match the OneNote blanks; icons and examples for each factor.",
         "**Action and expression:** design can be sketched, typed or explained orally; sort activities by drag or tap.",
         "**Scaffolds:** OneNote notes framework with the key words as blanks; sentence starters for the exit ticket. **Extension:** evaluate biometric risks (can you change your fingerprint?).",
-        "**Accessibility:** platform works with browser zoom and text-to-speech; messages are typed text, not images. Student-specific adjustments are recorded separately for each class."
+        "**Accessibility:** platform works with browser zoom; messages are typed text, not images. Student-specific adjustments are recorded separately for each class."
       ]
     },
     {
@@ -167,7 +167,7 @@
         "**Representation:** interactive cipher wheel shows each shift visually; worked examples before independent work.",
         "**Action and expression:** encode on paper or with the wheel; roles in the game team (encoder, checker, runner).",
         "**Scaffolds:** cipher wheel kept open on screen; partner checking. **Extension:** decode a message without knowing the shift.",
-        "**Accessibility:** large-text cipher wheel; game playable on any device. Student-specific adjustments are recorded separately for each class."
+        "**Accessibility:** cipher wheel works with browser zoom; game playable on any device. Student-specific adjustments are recorded separately for each class."
       ]
     },
     {
@@ -183,7 +183,7 @@
           "items": [
             "**Focus:** LAN, WAN and WPAN; bandwidth and latency; wired, Wi-Fi and mobile; packets (header + payload); TCP acknowledgements.",
             "**Activities:** Think · Pair · Share; LAN, WAN or WPAN? sort; Speed Test Showdown demo; choose-a-path network scenario; packet journey simulator; put TCP in order; Packet Puzzle Live (three rounds) with ROT13 as a Caesar shift of 13; spot who can read the data.",
-            "**Resources:** platform Lesson 5 with Packet Puzzle Live; Lesson 5 student notes and teacher answers; Packet Puzzle printables (paper alternative).",
+            "**Resources:** platform Lesson 5 with Packet Puzzle Live; Lesson 5 student notes and teacher answers; Packet Puzzle solo version.",
             "**Check for learning:** sort and order results, Packet Puzzle dashboard, notes check, exit ticket."
           ],
           "n": 5
@@ -208,7 +208,7 @@
       "wwwebi": "To be completed after teaching.",
       "adjustments": [
         "**Engagement:** live class games with leaderboards (only within the game); real speed tests.",
-        "**Representation:** animated packet journey; place-value headings (128 … 1) and an ASCII table in the XOR tools.",
+        "**Representation:** animated packet journey; place-value headings (128 … 1) and an letter-code table in the XOR tools.",
         "**Action and expression:** click-to-flip XOR bits; paper sheets for students who prefer them; pairs share one device.",
         "**Scaffolds:** the XOR rule shown in the tool (same bits give 0, different give 1); worked example kept on screen. **Extension:** Vault 6 (find the key yourself); XOR your initials and swap with another pair.",
         "**Accessibility:** games use text and colour plus symbols (✔, ✗); solo versions for absent students. Student-specific adjustments are recorded separately for each class."
@@ -227,7 +227,7 @@
           "items": [
             "**Focus:** formative check (30 min, not graded); social engineering types (spear phishing, smishing, vishing, impersonation); reading an address from the right; AI as weapon and shield.",
             "**Activities:** formative check; recall from Lesson 2; notes on social engineering; real or fake? address sort; \"Hi Mum\" choose-a-path scam scenario; Think · Pair · Share.",
-            "**Resources:** platform Lesson 7; formative check (assessment builder or MS Forms).",
+            "**Resources:** platform Lesson 7; formative check in MS Forms.",
             "**Check for learning:** formative results, sort and path results, exit ticket."
           ],
           "n": 7
@@ -252,8 +252,8 @@
       "wwwebi": "To be completed after teaching.",
       "adjustments": [
         "**Engagement:** formative goal-setting gives each student a personal target; the crack clock shows results instantly.",
-        "**Representation:** crack-time clock shows scale visually; component cards with pictures and plain descriptions.",
-        "**Action and expression:** formative with access arrangements from learning plans; rig justification spoken or written.",
+        "**Representation:** crack-time clock shows scale visually; the component sort uses plain descriptions.",
+        "**Action and expression:** formative with special provisions from learner profiles; rig justification spoken or written.",
         "**Scaffolds:** Lesson 2 red-flags slide to refer back to; hardware notes from the lesson. **Extension:** compare two real laptop specifications for a given budget.",
         "**Accessibility:** students never type real passwords; nothing typed in Password Lab is saved. Student-specific adjustments are recorded separately for each class."
       ]
@@ -324,9 +324,9 @@
           "title": "Summative assessment (unit lesson 12)",
           "items": [
             "**Focus:** Securing the Digital World summative test (40 marks).",
-            "**Activities:** rules briefing; 50-minute closed-book test on the platform or MS Forms; early finishers attempt the Unbreakable Cipher challenge.",
-            "**Resources:** platform Lesson 12 (teacher-led only); summative test in the assessment builder or MS Forms; access arrangements from learning plans.",
-            "**Check for learning:** summative results reported against the achievement standard; feedback released in the platform."
+            "**Activities:** rules briefing; 40-minute closed-book test in MS Forms (5–10 minutes' extra time where needed); early finishers attempt the Unbreakable Cipher challenge.",
+            "**Resources:** platform Lesson 12 (teacher-led only); summative test in MS Forms; special provisions from learner profiles.",
+            "**Check for learning:** summative results reported against the achievement standard; feedback returned through MS Forms."
           ],
           "n": 12
         }
@@ -340,9 +340,9 @@
       "adjustments": [
         "**Engagement:** recap through a game rather than worksheets; students choose their own revision focus.",
         "**Representation:** big ideas summary slide; each message in Phish or Legit explains why it is phish or legit.",
-        "**Action and expression:** summative access arrangements (reader or text-to-speech, extra time, rest breaks, separate room, scribe or speech-to-text) as set in learning plans.",
+        "**Action and expression:** summative special provisions as set out in each student's learner profile.",
         "**Scaffolds:** prompts in the revision plan exit ticket. **Extension:** the Unbreakable Cipher challenge.",
-        "**Accessibility:** test works with browser zoom and text-to-speech; catch-up sitting for absent students. Student-specific adjustments are recorded separately for each class."
+        "**Accessibility:** browser zoom; absent students sit the test at a time the teacher arranges. Student-specific adjustments are recorded separately for each class."
       ]
     }
   ]
