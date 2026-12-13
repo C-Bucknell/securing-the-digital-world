@@ -12,6 +12,6 @@ const app = document.getElementById('app');
   document.getElementById('sub').textContent = `Notes framework · Lesson ${lessonInfo(lid).n} · ${lesson.title}`;
   const back = new URLSearchParams(location.search).get('c');
   const backHref = link('teacher.html', back ? { c: back } : {});
-  app.innerHTML = `<p><a class="btn small-btn ghost-btn" href="${backHref}" id="back">← Back to ${back ? 'class' : 'My classes'}</a></p><div class="card" id="nb"></div>`;
+  app.innerHTML = `<p><a class="btn small-btn back-btn" href="${backHref}" id="back">← Back to ${back ? 'class' : 'My classes'}</a></p><div class="card" id="nb"></div>`;
   renderNotebook(app.querySelector('#nb'), lesson, { blank: true, title: `${lessonInfo(lid).n}. ${lesson.title}` });
 })();

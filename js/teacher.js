@@ -280,7 +280,7 @@ function openClass(cid, classTab = 'overview') {
           ${Object.entries(LESSON_STATES).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
           <td>${l.ready && st !== 'locked' ? answersMenu(l.id) : ''}</td>
           <td>${!l.ready ? '<span class="muted small">Content coming</span>' : st !== 'locked' ? (live && live.lessonId === l.id ? '<span class="pill go">Leading</span>' : `<button class="small" data-lead="${l.id}">Lead</button>`) : ''}
-            ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id })}" target="_blank" title="Works with no database">Projector</a>
+            ${l.ready ? ` <a class="small" href="${link('projector.html', { l: l.id, c: cid })}" target="_blank" title="Works with no database">Projector</a>
               ${l.noNotes ? '' : `· <a class="small" href="${link('notes.html', { l: l.id, c: cid })}" title="Blank notes framework to copy into OneNote or download">Notes</a>`}` : ''}</td></tr>`; }).join('')}</table>
       </div>
     </div>
