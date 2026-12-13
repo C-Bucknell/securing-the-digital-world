@@ -21,7 +21,7 @@
 </style>
 </head>
 <body>
-<header class="bar"><h1>Securing the Digital World</h1><span class="sub">Unit plan (Casey Model / UbD)</span></header>
+<header class="bar"><a id="back" href="teacher.html" style="color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:6px 12px;border:2px solid rgba(255,255,255,.55);border-radius:8px;white-space:nowrap">← Teacher dashboard</a><h1>Securing the Digital World</h1><span class="sub">Unit plan (Casey Model / UbD)</span></header>
 <main id="app" class="up"><div class="card muted">Loading the unit plan…</div></main>
 <script type="module">
 // The unit plan for teachers. Built from unit-plan/unit-plan.json – the same file that fills the Casey Model Word template,
@@ -32,6 +32,11 @@ const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const list = (items, skipFirst) => `<ul>${items.slice(skipFirst ? 1 : 0).map(i => `<li>${md(i)}</li>`).join('')}</ul>`;
 const lead = items => /…$/.test(items[0]) ? `<p>${md(items[0])}</p>${list(items, true)}` : list(items);
 const app = document.getElementById('app');
+// Back: the dashboard opens this page in a new tab, so close it and the dashboard is still there; otherwise open the dashboard.
+const back = document.getElementById('back');
+back.href = 'teacher.html' + (new URLSearchParams(location.search).has('demo') ? '?demo' : '');
+const fromDashboard = /\/teacher\.html/.test(document.referrer) && new URL(document.referrer).origin === location.origin;
+back.onclick = e => { if (!fromDashboard) return; e.preventDefault(); window.close(); setTimeout(() => { location.href = back.href; }, 300); };
 try {
   const P = await (await fetch('unit-plan/unit-plan.json', { cache: 'no-cache' })).json();
   const word = 'unit-plan/' + encodeURIComponent('Securing the Digital World - Year 8 UBD 2026-27.docx');
