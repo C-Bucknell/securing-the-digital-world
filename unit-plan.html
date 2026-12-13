@@ -32,6 +32,13 @@ const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const list = (items, skipFirst) => `<ul>${items.slice(skipFirst ? 1 : 0).map(i => `<li>${md(i)}</li>`).join('')}</ul>`;
 const lead = items => /…$/.test(items[0]) ? `<p>${md(items[0])}</p>${list(items, true)}` : list(items);
 const app = document.getElementById('app');
+// The page shows weeks only, no calendar dates (the Word document keeps them).
+const noDates = {
+  week: d => d.split('\n')[0],                                             // "Week 3\nThursday 28 January – …" → "Week 3"
+  due: d => d.replace(/\s*\(week of [^)]*\)/, ''),                           // "Week 6, Lesson 12 (week of …)" → "Week 6, Lesson 12"
+  reflection: d => d.replace(/^Taught .*?\d{4} – WWW\/EBI to/, 'To'),          // "Taught 23–27 November 2026 – WWW/EBI to be…" → "To be…"
+  note: d => d.replace(/,? and the Week 3 start date assumes [^.]*/, '').replace('TBC, the Section G', 'TBC and the Section G'),  // drops the Week 3 start-date assumption
+};
 // Back: the dashboard opens this page in a new tab, so close it and the dashboard is still there; otherwise open the dashboard.
 const back = document.getElementById('back');
 back.href = 'teacher.html' + (new URLSearchParams(location.search).has('demo') ? '?demo' : '');
@@ -44,7 +51,7 @@ try {
   <div class="card"><h2>${esc(P.title)}</h2>
     <div class="actions"><span class="status">${esc(P.status)}</span><a class="btn" href="${word}" download>⬇ Word document (Casey Model template)</a>
       <button class="ghost" onclick="print()">🖨 Print</button><span class="muted small">Version ${esc(P.version)}</span></div>
-    <p class="muted small">${esc(P.statusNote)}</p>
+    <p class="muted small">${esc(noDates.note(P.statusNote))}</p>
     <div class="meta"><b>Year level</b><span>${esc(P.yearLevel)}</span><b>Topic</b><span>${esc(P.topic)}</span><b>Term</b><span>${esc(P.term)}</span>
       <b>Length</b><span>${esc(P.length)}</span><b>Curriculum</b><span>${esc(P.curriculum)}</span></div></div>
   <div class="card"><h2>Stage 1 – Desired results</h2>
@@ -53,13 +60,13 @@ try {
     <div class="two"><div><h3>Knowledge</h3>${lead(P.knowledge)}</div><div><h3>Skills</h3>${lead(P.skills)}</div></div></div>
   <div class="card"><h2>Stage 2 – Assessment evidence</h2>
     <div class="two"><div><h3>Other evidence (formative)</h3>${list(P.otherEvidence)}</div>
-      <div><h3>Performance task (summative)</h3><p><b>${esc(P.taskName)}</b> (${esc(P.taskWeight)})</p>${list(P.taskConditions)}<p><b>Due:</b> ${esc(P.taskDue)}</p></div></div></div>
+      <div><h3>Performance task (summative)</h3><p><b>${esc(P.taskName)}</b> (${esc(P.taskWeight)})</p>${list(P.taskConditions)}<p><b>Due:</b> ${esc(noDates.due(P.taskDue))}</p></div></div></div>
   <h2>Stage 3 – Learning plan</h2>
-  ${P.weeks.map(w => `<div class="card week"><h3>${esc(w.dates.replace('\n', ' · '))}</h3>
+  ${P.weeks.map(w => `<div class="card week"><h3>${esc(noDates.week(w.dates))}</h3>
     <p><b>Learning intentions</b></p>${list(w.intentions)}
     ${w.lessons.map(L => `<div class="lesson"><b>${esc(L.title)}</b>${list(L.items)}</div>`).join('')}
     <div class="two"><div><p><b>What does success look like?</b></p>${list(w.success)}</div><div><p><b>Adjustments</b></p>${list(w.adjustments)}</div></div>
-    <p class="refl"><b>WWW/EBI:</b> ${esc(w.wwwebi)}</p></div>`).join('')}`;
+    <p class="refl"><b>WWW/EBI:</b> ${esc(noDates.reflection(w.wwwebi))}</p></div>`).join('')}`;
 } catch (e) {
   app.innerHTML = `<div class="card">The unit plan couldn't be loaded. ${esc(e.message)}</div>`;
 }
