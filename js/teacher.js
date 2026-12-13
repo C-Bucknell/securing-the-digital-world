@@ -34,6 +34,9 @@ function confirmButton(btn, label, action) {
   };
 }
 
+// Browser Back / Forward between My classes and a class page.
+window.addEventListener('popstate', () => { if (screen !== 'home' && screen !== 'class') return; clearSubs(); screen = ''; showHome(); });
+
 async function start() {
   user = await backend.init();
   backend.onAuth(u => { const changed = (u && u.uid) !== (user && user.uid); user = u; if (changed || !screen) route(); });
@@ -162,7 +165,7 @@ async function renderClasses(msg = '') {
         ${msg ? `<div class="feedback bad">${esc(msg)}</div>` : ''}
       </div>
     </div>`;
-  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openClass(b.dataset.open));
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openClass(b.dataset.open, 'overview', true));
   body.querySelectorAll('[data-restore]').forEach(b => b.onclick = async () => { await backend.update('classes/' + b.dataset.restore, { archived: null }); renderClasses(); });
   $('#create').onclick = async () => {
     const name = $('#cname').value.trim();
@@ -179,15 +182,17 @@ async function renderClasses(msg = '') {
     if (!cid) return;
     await backend.set('joinCodes/' + code, { classId: cid, schoolId });
     await backend.set(`teacherClasses/${user.uid}/${cid}`, true);
-    openClass(cid);
+    openClass(cid, 'overview', true);
   };
 }
 
 /* ---------------- one class ---------------- */
-function openClass(cid, classTab = 'overview') {
+// push: opened from My classes, so it gets its own history entry and the browser's Back button returns to My classes.
+function openClass(cid, classTab = 'overview', push = false) {
   clearSubs();
   screen = 'class';
-  history.replaceState(null, '', link('teacher.html', { c: cid }));
+  const url = link('teacher.html', { c: cid });
+  if (push) history.pushState({ home: true }, '', url); else history.replaceState(history.state, '', url);
   let cls = null, members = {}, drawnTab = '';
   const keyCounts = {};
   LESSONS.filter(l => l.ready).forEach(l => backend.get('lessonKeys/' + l.id)
@@ -403,13 +408,13 @@ function openClass(cid, classTab = 'overview') {
       ...rows.map(([, m]) => [m.alias, m.email, m.method, cls.name, cls.joinCode, cls.year, cls.semester, new Date(m.joinedAt).toISOString().slice(0, 10)]),
     ]));
   };
-  const classHead = () => `<div class="row" style="align-items:center;gap:10px"><button class="small ghost" id="back" style="flex:0 0 auto">← My classes</button>
+  const classHead = () => `<div class="row" style="align-items:center;gap:10px"><button class="small back-btn" id="back" style="flex:0 0 auto">← My classes</button>
       <h2 style="margin:0;flex:0 0 auto">${esc(cls.name)}</h2>
       <div class="tabs" style="margin:0;flex:1 1 auto">${[['overview', 'Overview'], ['progress', 'Progress'], ['attendance', 'Attendance']]
         .map(([k, t]) => `<button class="tab ${classTab === k ? 'on' : ''}" data-ct="${k}">${t}</button>`).join('')}
         ${classTab !== 'overview' ? '<button class="small ghost" id="reload" style="margin-left:auto">↻ Refresh</button>' : ''}</div></div>`;
   const wireHead = () => {
-    $('#back').onclick = () => { clearSubs(); history.replaceState(null, '', link('teacher.html')); showHome(); };
+    $('#back').onclick = () => { if (history.state && history.state.home) return history.back(); clearSubs(); history.replaceState(null, '', link('teacher.html')); showHome(); };
     app.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { classTab = b.dataset.ct; drawnTab = ''; render(); });
     if ($('#reload')) $('#reload').onclick = () => { drawnTab = ''; render(); };
   };

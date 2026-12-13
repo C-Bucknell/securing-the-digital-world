@@ -162,7 +162,7 @@ async function renderLesson(el, ctx, lid) {
   const blanks = blankCount(lesson);
   const rows = sorted(members);
   const result = (u, s) => activityResult(s, ((responses || {})[u] || {})[s.id], (keys || {})[s.id]);
-  el.innerHTML = `<p><a href="#" id="backAll">← All lessons</a></p>
+  el.innerHTML = `<p><a href="#" class="btn small-btn back-btn" id="backAll">← All lessons</a></p>
     <div class="row" style="align-items:center"><h2 class="col" style="margin:0">${info.n}. ${esc(lesson.title)}</h2><button class="small ghost" id="lcsv">⬇ Answers CSV</button></div>
     <p class="muted small">✔ correct · ✖ not quite (with parts right) · … started · ✎ written answer (hover to read, or open below) · – not attempted. Choose a path: ✔ good, ◐ better, ✖ poor ending.</p>
     <div class="table-wrap"><table class="prog small-table"><tr><th>Student</th><th>Seen</th><th>Mode</th><th>Last active</th><th>Notes</th>
