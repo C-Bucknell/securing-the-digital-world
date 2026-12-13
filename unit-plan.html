@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit plan – Securing the Digital World</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .up h2 { margin-top: 0; } .up h3 { margin: 14px 0 6px; font-family: Arial, sans-serif; }
+  .up ul { margin: 4px 0 8px; padding-left: 22px; } .up li { margin: 3px 0; }
+  .up .meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+  .up .meta b { color: var(--grey); }
+  .up .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .up .week { border-left: 5px solid var(--teal); }
+  .up .week h3 { margin-top: 0; } .up .lesson { background: var(--light); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  .up .status { display: inline-block; background: var(--amber); color: var(--navy); font-weight: 700; padding: 3px 12px; border-radius: 12px; }
+  .up .refl { color: var(--grey); font-style: italic; }
+  .up .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  @media (max-width: 760px) { .up .two { grid-template-columns: 1fr; } }
+  @media print { header.bar, .actions { display: none; } .card { box-shadow: none; break-inside: avoid; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header class="bar"><h1>Securing the Digital World</h1><span class="sub">Unit plan (Casey Model / UbD)</span></header>
+<main id="app" class="up"><div class="card muted">Loading the unit plan…</div></main>
+<script type="module">
+// The unit plan for teachers. Built from unit-plan/unit-plan.json – the same file that fills the Casey Model Word template,
+// so the page and the Word document always match. It holds no student details: adjustments for particular students are
+// recorded separately for each class.
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const list = (items, skipFirst) => `<ul>${items.slice(skipFirst ? 1 : 0).map(i => `<li>${md(i)}</li>`).join('')}</ul>`;
+const lead = items => /…$/.test(items[0]) ? `<p>${md(items[0])}</p>${list(items, true)}` : list(items);
+const app = document.getElementById('app');
+try {
+  const P = await (await fetch('unit-plan/unit-plan.json', { cache: 'no-cache' })).json();
+  const word = 'unit-plan/' + encodeURIComponent('Securing the Digital World - Year 8 UBD 2026-27.docx');
+  app.innerHTML = `
+  <div class="card"><h2>${esc(P.title)}</h2>
+    <div class="actions"><span class="status">${esc(P.status)}</span><a class="btn" href="${word}" download>⬇ Word document (Casey Model template)</a>
+      <button class="ghost" onclick="print()">🖨 Print</button><span class="muted small">Version ${esc(P.version)}</span></div>
+    <p class="muted small">${esc(P.statusNote)}</p>
+    <div class="meta"><b>Year level</b><span>${esc(P.yearLevel)}</span><b>Topic</b><span>${esc(P.topic)}</span><b>Term</b><span>${esc(P.term)}</span>
+      <b>Length</b><span>${esc(P.length)}</span><b>Curriculum</b><span>${esc(P.curriculum)}</span></div></div>
+  <div class="card"><h2>Stage 1 – Desired results</h2>
+    <h3>Established goals</h3>${list(P.establishedGoals)}
+    <div class="two"><div><h3>Understandings</h3>${lead(P.understandings)}</div><div><h3>Essential questions</h3>${list(P.essentialQuestions)}</div></div>
+    <div class="two"><div><h3>Knowledge</h3>${lead(P.knowledge)}</div><div><h3>Skills</h3>${lead(P.skills)}</div></div></div>
+  <div class="card"><h2>Stage 2 – Assessment evidence</h2>
+    <div class="two"><div><h3>Other evidence (formative)</h3>${list(P.otherEvidence)}</div>
+      <div><h3>Performance task (summative)</h3><p><b>${esc(P.taskName)}</b> (${esc(P.taskWeight)})</p>${list(P.taskConditions)}<p><b>Due:</b> ${esc(P.taskDue)}</p></div></div></div>
+  <h2>Stage 3 – Learning plan</h2>
+  ${P.weeks.map(w => `<div class="card week"><h3>${esc(w.dates.replace('\n', ' · '))}</h3>
+    <p><b>Learning intentions</b></p>${list(w.intentions)}
+    ${w.lessons.map(L => `<div class="lesson"><b>${esc(L.title)}</b>${list(L.items)}</div>`).join('')}
+    <div class="two"><div><p><b>What does success look like?</b></p>${list(w.success)}</div><div><p><b>Adjustments</b></p>${list(w.adjustments)}</div></div>
+    <p class="refl"><b>WWW/EBI:</b> ${esc(w.wwwebi)}</p></div>`).join('')}`;
+} catch (e) {
+  app.innerHTML = `<div class="card">The unit plan couldn't be loaded. ${esc(e.message)}</div>`;
+}
+</script>
+</body>
+</html>
