@@ -86,7 +86,7 @@ function autoMark() {
 /* ---------------- layout ---------------- */
 function draw() {
   if (!cls) { app.innerHTML = '<div class="card">Class not found.</div>'; return; }
-  sub.textContent = `${cls.name} · Lesson ${lessonInfo(lid).n} · ${lesson.title}`;
+  sub.innerHTML = `<a href="${link('teacher.html', { c: cid })}" title="Back to the class page" style="color:inherit">${esc(cls.name)}</a> · Lesson ${lessonInfo(lid).n} · ${esc(lesson.title)}`;
   if (!L()) {
     app.innerHTML = `<div class="card" style="max-width:640px;margin:30px auto"><h2>${esc(lesson.title)}</h2>
       ${cls.live && cls.live.lessonId ? `<p>You're leading <b>${esc(lessonInfo(cls.live.lessonId).title)}</b> with this class at the moment. Starting this lesson will stop that one.</p>` : '<p>You are not leading this lesson.</p>'}
@@ -122,10 +122,10 @@ function draw() {
 function drawTabs() {
   const n = Object.keys(members).length;
   const box = app.querySelector('#tabs');
-  box.innerHTML = [['lead', 'Lead'], ['students', `Students (${online().length}/${n})`], ['screens', 'All screens']]
+  box.innerHTML = `<a class="btn back-btn" href="${link('teacher.html', { c: cid })}" title="The class page, with all its lessons">← Back to ${esc(cls.name)}</a>` + [['lead', 'Lead'], ['students', `Students (${online().length}/${n})`], ['screens', 'All screens']]
     .map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')
     + `<span class="gap"></span><button class="small ghost" id="presenter" title="Opens a window that follows your screen – drag it to the projector">🖥 Presenter window</button>
-       <a class="small btn ghost-btn" href="${link('teacher.html', { c: cid })}">Class page</a>`;
+`;
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
     app.querySelector('#leadPane').classList.toggle('hidden', tab !== 'lead');
