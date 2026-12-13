@@ -253,7 +253,8 @@ R.game = (el, s, ctx) => {
   const kind = s.game || 'packet-puzzle', info = GAMES[kind];
   // A game started on another screen (a different game) doesn't count here.
   const g = ctx.game && (ctx.game.kind || 'packet-puzzle') === kind ? ctx.game : null;
-  const url = (page, q) => { const u = ctx.link(`games/${info.dir || kind}/` + page); return u + (u.includes('?') ? '&' : '?') + q + (info.dir && q === 'solo' ? '&kind=' + kind : ''); };
+  const here = encodeURIComponent(location.pathname.split('/').pop() + location.search);  // the lesson page, for the game's Back button
+  const url = (page, q) => { const u = ctx.link(`games/${info.dir || kind}/` + page); return u + (u.includes('?') ? '&' : '?') + q + (info.dir && q === 'solo' ? '&kind=' + kind : '') + '&back=' + here; };
   let action = '';
   if (ctx.role === 'teacher') {
     action = g && g.code
