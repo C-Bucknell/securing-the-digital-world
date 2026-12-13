@@ -154,3 +154,5 @@ header.bar button.light { color: #fff; border-color: #2b4a6b; }
 .mission.locked { opacity: .55; }
 .mission:disabled { cursor: not-allowed; }
 .btn.small-btn { padding: 5px 10px; font-size: 14px; }
+/* Navy back buttons, used on every page */
+a.back-btn, button.back-btn { background: var(--navy2); color: #fff; border: 0; }

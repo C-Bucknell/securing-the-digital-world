@@ -12,6 +12,9 @@ showDemoBanner();
 
 function clearSubs() { unsub.forEach(u => u()); unsub = []; }
 
+// Browser Back / Forward between My classes and a mission map.
+window.addEventListener('popstate', () => { if (screen !== 'classes' && screen !== 'class') return; route(); });
+
 async function start() {
   user = await backend.init();
   backend.onAuth(u => {
@@ -31,8 +34,9 @@ function route() {
   if (pending) { sessionStorage.removeItem('sdw-pending-join'); return showAlias(pending); }
   // index.html?c=<class> (the lesson page's "Mission map" links) opens that class's mission map.
   const want = new URLSearchParams(location.search).get('c');
+  const notMine = () => { history.replaceState(history.state, '', link('index.html')); showMyClasses(); };
   if (want && /^[-\w]{1,40}$/.test(want)) {
-    backend.get('studentClasses/' + user.uid + '/' + want).then(ok => ok ? openClass(want) : showMyClasses()).catch(() => showMyClasses());
+    backend.get('studentClasses/' + user.uid + '/' + want).then(ok => ok ? openClass(want) : notMine()).catch(notMine);
     return;
   }
   showMyClasses();
@@ -123,7 +127,7 @@ async function showMyClasses(msg = '') {
     if ((await backend.get('studentClasses/' + user.uid + '/' + jc.classId))) return openClass(jc.classId);
     showAlias(code);
   };
-  app.querySelectorAll('.class-tile').forEach(b => b.onclick = () => openClass(b.dataset.id));
+  app.querySelectorAll('.class-tile').forEach(b => b.onclick = () => openClass(b.dataset.id, true));
 }
 
 async function showAlias(code, msg = '') {
@@ -153,7 +157,10 @@ async function showAlias(code, msg = '') {
   };
 }
 
-function openClass(cid) {
+// push: opened from My classes, so it gets its own history entry and the browser's Back button returns to My classes.
+function openClass(cid, push = false) {
+  const url = link('index.html', { c: cid });
+  if (push) history.pushState({ home: true }, '', url); else history.replaceState(history.state, '', url);
   clearSubs();
   screen = 'class';
   let cls = null, me = null, progress = {};
@@ -165,7 +172,7 @@ function openClass(cid) {
     const states = cls.lessons || {};
     const live = cls.live && cls.live.lessonId ? cls.live : null;
     app.innerHTML = `
-    <button class="small ghost" id="back">← My classes</button>
+    <button class="small back-btn" id="back">← My classes</button>
     <div class="card" style="margin-top:12px">
       <div class="row" style="align-items:center">
         <div class="col"><h2 style="margin:0">${esc(cls.name)} · ${esc(cls.unitName || UNIT_NAME)}</h2>
@@ -188,7 +195,7 @@ function openClass(cid) {
       </div>
       <p class="muted small">Your teacher opens each mission. When your teacher is leading a mission, it shows <b>Live now</b> – join in and your screen follows theirs. Missions marked <b>Open – self-paced</b> can be done at your own pace, for example to catch up on a lesson you missed.</p>
     </div>`;
-    $('#back').onclick = () => { clearSubs(); showMyClasses(); };
+    $('#back').onclick = () => { if (history.state && history.state.home) return history.back(); clearSubs(); history.replaceState(null, '', link('index.html')); showMyClasses(); };
     $('#editAlias').onclick = () => {
       const box = $('#editAlias').parentElement;
       box.innerHTML = `Your alias: <input id="newAlias" type="text" maxlength="24" value="${esc(me.alias)}" style="width:200px">
