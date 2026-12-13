@@ -130,7 +130,7 @@ function setupNotes() {
   btn.className = 'notes-fab'; btn.textContent = '📓 My notes';
   const drawer = document.createElement('aside');
   drawer.className = 'nb-drawer card';
-  drawer.innerHTML = `<div class="nb-head"><h2>My notes · ${esc(lesson.title)}</h2><button class="small ghost" id="nbClose">Close ✕</button></div><div id="nbBody" class="muted">Loading…</div>`;
+  drawer.innerHTML = `<div class="nb-head"><h2>My notes · ${esc(lesson.title)}</h2><button class="small back-btn" id="nbClose">Close ✕</button></div><div id="nbBody" class="muted">Loading…</div>`;
   document.body.append(btn, drawer);
   let loaded = false;
   const open = async () => {
@@ -149,6 +149,7 @@ function setupNotes() {
   };
   btn.onclick = () => (drawer.classList.contains('open') ? drawer.classList.remove('open') : open());
   drawer.querySelector('#nbClose').onclick = () => drawer.classList.remove('open');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) drawer.classList.remove('open'); });
   document.addEventListener('click', e => { if (e.target.closest('.open-notes')) { e.preventDefault(); open(); } });
 }
 
