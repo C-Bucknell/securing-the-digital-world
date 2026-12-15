@@ -1,4 +1,4 @@
-// Lesson 12 – Summative assessment. The test itself runs from the assessment builder (or MS Forms).
+// Lesson 12 – Summative assessment. The test itself runs in MS Forms.
 // No notes and no marked activities on these screens, so this lesson has no answer keys.
 
 export default {

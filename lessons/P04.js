@@ -17,7 +17,7 @@ export default {
     {
       id: 'wheel', type: 'sim', sim: 'caesar', shift: 5, title: 'Your cipher wheel', group: 'Teams', minutes: 5,
       intro: 'Choose your team\'s secret shift and practise encrypting a command quickly. Encrypting fast wins rounds!',
-      teacher: 'Hand out paper cipher wheels as well (Exercise 6), so teams can encrypt quickly during the game.',
+      teacher: 'The on-screen wheel locks once you move to the game, so teams should write down their shift now and practise encrypting by hand (writing out the alphabet and counting along).',
     },
     {
       id: 'rules', type: 'slide', title: 'How the game works',
@@ -33,7 +33,7 @@ export default {
           <li>Join with the game code on the board and pick your team colour.</li>
           <li>Encrypt your command with your team's method, and keep your key secret.</li>
           <li>When a command is revealed, race to crack it!</li></ol>`,
-      teacher: 'Run the game from the Encrypt & Ambush teacher console. If the site is down, use the paper rules (hidden slides 15–18 in the Ciphers deck). From this screen until you end the lesson, the on-screen cipher wheel is locked on students\' devices (in every lesson), so they must encrypt with their paper wheels.',
+      teacher: 'Run the game from the Encrypt & Ambush teacher console. If the site is down, use the paper rules (hidden slides 15–18 in the Ciphers deck). From this screen until you end the lesson, the on-screen cipher wheel is locked on students\' devices (in every lesson), so they must encrypt by hand.',
     },
     {
       id: 'debrief', type: 'tps', title: 'Debrief', group: 'Pairs', minutes: 6,

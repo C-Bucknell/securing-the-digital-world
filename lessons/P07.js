@@ -14,8 +14,8 @@ export default {
       id: 'formative', type: 'slide', title: 'Formative check (30 minutes)', minutes: 30,
       body: `<p>Complete the formative check on <b>authentication</b>, <b>encryption</b> and <b>keeping information safe</b>.</p>
         <p>Work on your own. Your teacher will use the results to plan the rest of the unit – it doesn't count towards your grade.</p>
-        <p class="muted">Your teacher will give you the link (or it opens in the platform's assessment section).</p>`,
-      teacher: 'Run the formative from the assessment builder or MS Forms. Students absent today complete it when they catch up – it is listed for them on this screen.',
+        <p class="muted">Your teacher will give you the MS Forms link.</p>`,
+      teacher: 'Share the MS Forms link (Lesson 7 Formative: Keeping Information Safe). Students absent today complete it when they catch up – it is listed for them on this screen.',
     },
     {
       id: 'recall', type: 'tps', title: 'Recall from Lesson 2', group: 'Pairs', minutes: 3,

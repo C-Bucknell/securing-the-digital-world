@@ -401,7 +401,7 @@ SIMS.packets = (el) => {
 R.sim = (el, s, ctx) => {
   el.innerHTML = `${head(s)}${s.intro ? `<div class="intro">${fmt(s.intro)}</div>` : ''}<div class="simhost"></div>`;
   const lock = ctx.role === 'student' && ctx.simLock && ctx.simLock.sims.includes(s.sim);
-  if (lock) el.querySelector('.simhost').innerHTML = `<div class="feedback info">🔒 This tool is locked ${esc(ctx.simLock.why || 'for now')}. Work it out by hand or with your paper cipher wheel.</div>`;
+  if (lock) el.querySelector('.simhost').innerHTML = `<div class="feedback info">🔒 This tool is locked ${esc(ctx.simLock.why || 'for now')}. Work it out by hand: write out the alphabet and count along.</div>`;
   const cleanup = lock ? null : (SIMS[s.sim] || (() => {}))(el.querySelector('.simhost'), s, ctx);
   if (s.task) {
     const t = document.createElement('div'); t.className = 'sim-task';
