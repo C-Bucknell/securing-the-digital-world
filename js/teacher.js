@@ -131,7 +131,8 @@ function showHome() {
   app.innerHTML = `<div class="tabs">
       <button class="tab ${tab === 'classes' ? 'on' : ''}" data-t="classes">My classes</button>
       ${access.isAdmin ? `<button class="tab ${tab === 'admin' ? 'on' : ''}" data-t="admin">Administration</button>` : ''}
-      <a class="btn ghost small" href="${link('unit-plan.html')}" target="_blank" style="margin-left:auto;align-self:center">📘 Unit plan</a>
+      <a class="btn ghost small" href="${link('assessments.html')}" target="_blank" style="margin-left:auto;align-self:center">📝 Tests and marking guides</a>
+      <a class="btn ghost small" href="${link('unit-plan.html')}" target="_blank" style="align-self:center">📘 Unit plan</a>
     </div><div id="body" class="card"></div>`;
   app.querySelectorAll('.tab').forEach(b => b.onclick = () => {
     if (b.dataset.t === tab) return;
